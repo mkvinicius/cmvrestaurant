@@ -76,7 +76,7 @@ export default function ScaleTerminal() {
       <div className="flex h-[calc(100vh-65px)] bg-muted/20">
         
         {/* Left: Weighing & Input */}
-        <div className="flex-1 p-6 flex flex-col gap-6 max-w-3xl mx-auto w-full">
+        <div className="flex-1 p-6 flex flex-col gap-6 max-w-3xl mx-auto w-full overflow-y-auto">
           
           {/* Customer Selection Card */}
           <Card className={cn("border-2 transition-colors", activeOrderId ? "border-primary/20" : "border-primary shadow-lg shadow-primary/10")}>
@@ -143,7 +143,7 @@ export default function ScaleTerminal() {
             </div>
 
             {/* Product Quick Keys */}
-            <div className="bg-card rounded-xl border p-4 flex flex-col gap-3">
+            <div className="bg-card rounded-xl border p-4 flex flex-col gap-3 min-h-[400px]">
               <h3 className="font-semibold text-muted-foreground mb-1">Quick Select</h3>
               <ScrollArea className="flex-1 pr-2">
                 <div className="space-y-4">
