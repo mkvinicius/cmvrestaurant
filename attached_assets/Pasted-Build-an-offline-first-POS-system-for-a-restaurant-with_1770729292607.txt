@@ -1,0 +1,111 @@
+Build an offline-first POS system for a restaurant with 1 cashier PC (local server) and 2 scale terminals (web clients) running on the local network (LAN). The system must continue operating if internet goes down, and later sync to the cloud.
+
+DEPLOYMENT MODEL (STORE LAN)
+- Cashier PC runs the "Local POS Server" + local DB (SQLite).
+- Two scale terminals (Scale #1 and Scale #2) access the POS via browser at http://<cashier-ip>:PORT
+- All operations must work with NO internet as long as LAN is working.
+
+CORE CONCEPTS
+- Order/Atendimento: a session for a customer while they are being served.
+- Items: buffet charged by KG and drinks by unit.
+- Payments: cash/credit/debit/ticket/pix/prepaid/credit.
+- Status colors:
+  - OPEN (gray)
+  - READY_TO_PAY (blue)
+  - PIX_PENDING (yellow)
+  - PAID (green)
+  - CANCELLED (red)
+
+REQUIREMENTS
+
+A) Local Database (SQLite)
+Tables (minimum):
+- customers(id, name, phone, cpf, created_at)
+- products(id, code, name, unit_type[UN|KG], price, active)
+- price_rules(id, rule_type[BUFFET_WEEKDAY|BUFFET_WEEKEND_HOLIDAY|ONLY_MISTURA], price_per_kg, active)
+- orders(id, customer_id, status, total, created_at, updated_at)
+- order_items(id, order_id, product_id, qty, weight_kg, unit_price, subtotal, created_at)
+- payments(id, order_id, method, amount, status, created_at, pix_ref nullable)
+- wallet_cache(customer_id, principal_balance, bonus_balance, updated_at)  // optional cache from cloud
+- credit_cache(customer_id, credit_limit, credit_status, credit_balance, updated_at) // optional cache from cloud
+- sync_events(event_id, event_type, payload_json, status[PENDING|SENT|ACK], created_at, last_try_at)
+
+B) Offline-first + Event queue
+- Every important action writes a sync_event with UUID event_id:
+  - ORDER_CREATED
+  - ITEM_ADDED
+  - ITEM_REMOVED
+  - PAYMENT_CREATED
+  - PAYMENT_CONFIRMED
+  - PIX_PROOF_ATTACHED
+  - CREDIT_POSTED
+  - WALLET_DEBITED
+- Sync process (background job):
+  - If internet available, POST pending events to cloud endpoint
+  - Use idempotency: cloud must ignore duplicate event_id
+  - Mark ACK when cloud confirms
+
+C) Multi-terminal behavior (1 cashier + 2 scales)
+- Real-time updates via WebSockets on LAN.
+- When a scale is editing/creating an order, use a short lock to avoid conflicts:
+  - lock per order_id + station_id
+  - lock expires automatically after X seconds
+- Both scales can create orders independently.
+- Cashier sees all open orders instantly.
+
+D) POS Interfaces
+1) Cashier UI (desktop-friendly)
+- Orders queue with search (name/phone)
+- Open order: list items, total, actions
+- Add item by typing product code + qty or weight
+- Close order -> payment modal:
+  - choose method
+  - allow split payments
+  - PREPAID: if wallet_cache has enough, allow debit and mark paid (record event)
+  - CREDIT: post to credit account (record event)
+  - PIX: generate QR (static “copy/paste” for MVP) and mark PIX_PENDING
+- PIX Pending approvals:
+  - show orders in PIX_PENDING
+  - attach proof (uploaded locally) OR mark “approved by cashier”
+  - when approved: set PAID and create event
+
+2) Scale UI (mobile/tablet-friendly)
+- New weighing
+- Search customer (name/phone) + select
+- Insert weight (manual input for MVP)
+- Auto-select correct buffet rule:
+  - weekday vs weekend/holiday (include a simple “isHoliday” toggle config for MVP)
+- Confirm -> item added to order
+- Show small list of recent orders created by this scale
+
+E) Product and rules updates
+- Provide simple local admin screen on cashier to manage products & price rules (MVP),
+  OR implement “pull from cloud” endpoint to update local DB.
+- Must support buffet_weekday_price_per_kg and buffet_weekend_holiday_price_per_kg.
+
+F) Printing (optional in MVP)
+- If possible, provide a basic receipt view printable via browser (Ctrl+P).
+
+G) Security
+- Local login for cashier/scale operator (simple PIN or password).
+- Station identification: cashier, scale1, scale2.
+
+H) Cloud Sync (integration points)
+- Configure cloud base URL and API key in settings.
+- Endpoints:
+  - POST /sync/events  (send events)
+  - GET /sync/bootstrap (pull customers/products/rules/wallet/credit snapshots)
+- If cloud unreachable, keep working offline.
+
+DELIVERABLES
+- A runnable local server on Replit (for dev) but designed to run on a Windows PC later.
+- Clear instructions to run on a Windows PC (Node/Python + SQLite).
+- Working cashier UI + two scale terminal UI.
+- Working offline queue + retry sync logic.
+
+IMPORTANT UX DETAILS
+- Fast keyboard flow in cashier:
+  - type customer -> Enter
+  - type product code -> Enter
+  - type qty/weight -> Enter
+- Colors and statuses visible in the queue.
