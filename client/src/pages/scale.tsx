@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useRef, useEffect } from "react";
 import { Layout } from "@/components/layout";
 import { usePosStore, Product } from "@/lib/mock-db";
 import { Button } from "@/components/ui/button";
@@ -14,9 +14,28 @@ export default function ScaleTerminal() {
   const [customerName, setCustomerName] = useState("");
   const [activeOrderId, setActiveOrderId] = useState<string | null>(null);
   const [weightInput, setWeightInput] = useState("0.000");
+  const [selectedProductId, setSelectedProductId] = useState<string | null>(null);
+  const weightInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
 
   const activeOrder = orders.find(o => o.id === activeOrderId);
+
+  // Set default product on mount or when products change
+  useEffect(() => {
+    if (products.length > 0 && !selectedProductId) {
+      const defaultBuffet = products.find(p => p.category === 'BUFFET');
+      if (defaultBuffet) {
+        setSelectedProductId(defaultBuffet.id);
+      }
+    }
+  }, [products, selectedProductId]);
+
+  // Auto-focus weight input when an order is active
+  useEffect(() => {
+    if (activeOrderId && weightInputRef.current) {
+      weightInputRef.current.focus();
+    }
+  }, [activeOrderId]);
 
   const handleCreateOrder = (e: React.FormEvent) => {
     e.preventDefault();
@@ -29,6 +48,7 @@ export default function ScaleTerminal() {
       title: "Session Started",
       description: `Weighing session for ${customerName}`,
     });
+    // Focus will be handled by the useEffect above
   };
 
   const handleAddItem = (product: Product) => {
@@ -56,19 +76,44 @@ export default function ScaleTerminal() {
     });
 
     // Reset weight after add
-    if (product.unit === 'KG') setWeightInput("0.000");
+    if (product.unit === 'KG') {
+      setWeightInput("0.000");
+      // Keep focus on weight input for next item
+      if (weightInputRef.current) {
+        weightInputRef.current.focus();
+        // Select all text so they can type over it immediately
+        setTimeout(() => weightInputRef.current?.select(), 10);
+      }
+    }
   };
 
-  // Simple Numpad logic for weight simulation
+  const handleWeightKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === 'Enter') {
+      if (!selectedProductId) return;
+      const product = products.find(p => p.id === selectedProductId);
+      if (product) {
+        handleAddItem(product);
+      }
+    }
+  };
+
+  const handleManualWeightChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    // Allow typing numbers and dots
+    const val = e.target.value;
+    // Simple validation/masking could go here
+    setWeightInput(val);
+  };
+
+  // Simple Numpad logic for weight simulation (still useful for touch)
   const handleNumpad = (val: string) => {
     setWeightInput(prev => {
       if (val === 'C') return "0.000";
-      // Basic simulation of entering digits into a fixed point decimal
-      // This is a quick hack for the mockup
       const raw = prev.replace('.', '') + val;
       const num = parseInt(raw) / 1000;
       return num.toFixed(3);
     });
+    // Keep focus
+    weightInputRef.current?.focus();
   };
 
   return (
@@ -114,8 +159,18 @@ export default function ScaleTerminal() {
           {/* Scale Display */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6 flex-1">
             <div className="flex flex-col gap-4">
-              <div className="bg-black text-green-500 font-mono text-6xl font-bold p-8 rounded-xl border-4 border-gray-800 shadow-inner text-right tabular-nums tracking-widest relative overflow-hidden">
-                 {weightInput} <span className="text-2xl text-gray-500">kg</span>
+              <div className="bg-black text-green-500 font-mono text-6xl font-bold p-8 rounded-xl border-4 border-gray-800 shadow-inner text-right tabular-nums tracking-widest relative overflow-hidden group">
+                 {/* Visible fake cursor if input is focused */}
+                 <Input
+                    ref={weightInputRef}
+                    value={weightInput}
+                    onChange={handleManualWeightChange}
+                    onKeyDown={handleWeightKeyDown}
+                    className="absolute inset-0 w-full h-full opacity-0 cursor-text text-transparent bg-transparent border-none focus:ring-0 z-10"
+                    autoComplete="off"
+                    inputMode="decimal"
+                  />
+                 <span className="relative z-0">{weightInput}</span> <span className="text-2xl text-gray-500 relative z-0">kg</span>
                  {/* Gloss effect */}
                  <div className="absolute top-0 left-0 w-full h-1/2 bg-gradient-to-b from-white/10 to-transparent pointer-events-none" />
               </div>
@@ -154,15 +209,38 @@ export default function ScaleTerminal() {
                       {products.filter(p => p.category === 'BUFFET').map(product => (
                         <Button 
                           key={product.id}
-                          variant="outline"
-                          className="h-20 justify-start px-4 relative overflow-hidden group hover:border-primary hover:bg-primary/5"
-                          onClick={() => handleAddItem(product)}
+                          variant={selectedProductId === product.id ? "default" : "outline"}
+                          className={cn(
+                            "h-20 justify-start px-4 relative overflow-hidden group transition-all",
+                            selectedProductId === product.id 
+                              ? "border-primary shadow-md shadow-primary/20 scale-[1.02]" 
+                              : "hover:border-primary hover:bg-primary/5"
+                          )}
+                          onClick={() => {
+                            setSelectedProductId(product.id);
+                            // handleAddItem(product); // Optional: if clicking should add immediately
+                            weightInputRef.current?.focus(); // Keep focus on input
+                          }}
                         >
-                          <div className="absolute right-0 bottom-0 p-10 bg-primary/5 rounded-tl-full translate-x-4 translate-y-4 group-hover:bg-primary/10 transition-colors" />
-                          <ChefHat className="w-6 h-6 mr-3 text-primary" />
+                          <div className={cn(
+                            "absolute right-0 bottom-0 p-10 rounded-tl-full translate-x-4 translate-y-4 transition-colors",
+                             selectedProductId === product.id ? "bg-white/20" : "bg-primary/5 group-hover:bg-primary/10"
+                          )} />
+                          
+                          {selectedProductId === product.id && (
+                             <div className="absolute right-3 top-3 animate-in zoom-in-50 duration-200">
+                               <div className="bg-white text-primary rounded-full p-1 shadow-sm">
+                                 <Weight className="w-4 h-4" />
+                               </div>
+                             </div>
+                          )}
+
+                          <ChefHat className={cn("w-6 h-6 mr-3", selectedProductId === product.id ? "text-primary-foreground" : "text-primary")} />
                           <div className="text-left">
                             <div className="font-semibold text-lg">{product.name}</div>
-                            <div className="text-muted-foreground">R$ {product.price.toFixed(2)} / kg</div>
+                            <div className={cn("text-sm", selectedProductId === product.id ? "text-primary-foreground/80" : "text-muted-foreground")}>
+                              R$ {product.price.toFixed(2)} / kg
+                            </div>
                           </div>
                         </Button>
                       ))}
