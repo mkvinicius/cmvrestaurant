@@ -33,7 +33,10 @@ export default function ScaleTerminal() {
   // Auto-focus weight input when an order is active
   useEffect(() => {
     if (activeOrderId && weightInputRef.current) {
-      weightInputRef.current.focus();
+      // Small timeout to ensure DOM is ready and transition is done
+      setTimeout(() => {
+        weightInputRef.current?.focus();
+      }, 50);
     }
   }, [activeOrderId]);
 
@@ -89,7 +92,17 @@ export default function ScaleTerminal() {
 
   const handleWeightKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'Enter') {
-      if (!selectedProductId) return;
+      e.preventDefault();
+      
+      if (!selectedProductId) {
+        toast({ 
+          variant: "destructive",
+          title: "Select a Product",
+          description: "Please select a buffet option first."
+        });
+        return;
+      }
+      
       const product = products.find(p => p.id === selectedProductId);
       if (product) {
         handleAddItem(product);
