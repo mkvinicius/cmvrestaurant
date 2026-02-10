@@ -64,9 +64,11 @@ export default function ScaleTerminal() {
       return;
     }
 
-    const qty = product.unit === 'KG' ? parseFloat(weightInput) : 1;
+    // Replace comma with dot for international format parsing
+    const normalizedWeight = weightInput.replace(',', '.');
+    const qty = product.unit === 'KG' ? parseFloat(normalizedWeight) : 1;
     
-    if (qty <= 0) {
+    if (isNaN(qty) || qty <= 0) {
       toast({ variant: "destructive", title: "Invalid Quantity" });
       return;
     }
