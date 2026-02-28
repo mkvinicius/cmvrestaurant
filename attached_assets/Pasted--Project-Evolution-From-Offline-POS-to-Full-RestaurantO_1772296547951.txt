@@ -1,0 +1,69 @@
+# Project Evolution: From Offline POS to Full RestaurantOS
+
+## 1. Core Objective: Evolve and Expand
+
+Your mission is to evolve the existing offline-first POS application into the full "RestaurantOS" ecosystem. You must **analyze the current codebase** (`mock-db.ts`, `dashboard.tsx`, `scale.tsx`, `cashier.tsx`) and build upon it. **Do not start from scratch.**
+
+The goal is to:
+1.  Replace the mock `localStorage` database with a real PostgreSQL backend and implement a full synchronization layer.
+2.  Implement the suggested improvements for the existing POS terminals.
+3.  Build the three missing modules: Inventory, Kitchen, and Customer Portal.
+4.  Implement a robust authentication system.
+5.  Integrate AI and payment services.
+
+## 2. Phase 1: Evolve the Core Architecture (Backend & Sync)
+
+This is the most critical phase. You must transition from a mock, client-only app to a full-stack application with a real database.
+
+1.  **Create the Backend**: Set up a Node.js backend using the Express.js framework. This backend will house our API.
+2.  **Set up the Database**: Provision a PostgreSQL database. Create the full database schema for the entire application, including tables for `users`, `roles`, `products`, `categories`, `stock_movements`, `orders`, `order_items`, `customers`, `payments`, `activity_logs`, `dishes`, and `daily_menus`.
+3.  **Build the API Endpoints**: Create RESTful API endpoints for all actions currently handled by the Zustand store (e.g., `POST /api/orders`, `POST /api/payments`, `GET /api/products`).
+4.  **Implement Real Synchronization**: 
+    - Modify the `syncQueue` logic in `mock-db.ts`. When the application comes online, iterate through the queued actions and send them as `fetch` requests to the new backend API endpoints.
+    - On successful sync, remove the action from the queue. Handle potential API errors gracefully.
+5.  **Implement Real Online/Offline Detection**: Replace the mock toggle with the browser's native `navigator.onLine` and `window` events (`online`, `offline`) to automatically update the UI and trigger the sync process.
+
+## 3. Phase 2: Implement POS Improvements
+
+Based on the existing `scale.tsx` and `cashier.tsx` files, implement the following enhancements:
+
+1.  **In `cashier.tsx` (Cashier Terminal)**:
+    - **Change Calculation**: When the payment method is "Dinheiro", add a new input field for "Valor Recebido". After confirming the payment, display the calculated change (`troco`).
+    - **Keyboard Shortcuts**: Implement keyboard shortcuts for speed: `F2` to select "Dinheiro", `F3` for "Cartão", `F4` for "PIX", and `Enter` to finalize the payment.
+    - **Receipt Simulation**: Upon successful payment, display a simple, non-fiscal receipt modal summarizing the order and payment.
+2.  **In `scale.tsx` (Scale Terminal)**:
+    - **Beverage Shortcuts**: Implement shortcuts for adding common drinks using the numeric keypad (e.g., `*1` for Refrigerante, `*2` for Água). This should add the corresponding item to the current order.
+3.  **New Feature: Cashier Closing Dashboard**:
+    - Create a new, simple route/page for Admins that shows a summary of the day's sales, grouped by payment method (Total Dinheiro, Total Cartão, Total PIX).
+
+## 4. Phase 3: Build the Missing Modules
+
+Now, create the three new modules from scratch, integrating them with the new backend.
+
+1.  **Inventory Management Module**:
+    - Create a new section in the UI for Inventory.
+    - Implement full CRUD functionality for `products`.
+    - Build the UI for stock entry/out, including the camera-based barcode scanner feature.
+    - Create the `activity_logs` table and ensure all CUD operations are logged.
+    - Build the AI-powered CMV Analytics dashboard as previously specified, with API calls to the backend for analysis.
+2.  **Kitchen & Menu Management Module**:
+    - Create the UI for this module.
+    - Implement the visual Buffet Configurator.
+    - Build the Daily Menu Planner.
+    - Implement the AI Menu Suggestions feature, calling a backend service that you will create.
+3.  **Customer Portal (PWA) Module**:
+    - Create the UI for customer registration and management.
+    - Implement the QR code generation and the scanner logic in the POS to link a QR scan to a customer profile.
+    - Build the PWA for customers to log in and view their consumption history.
+    - Implement the recurring payment feature with a real **Stripe API** integration for processing Pix and Credit Card payments.
+
+## 5. Phase 4: Authentication & Authorization
+
+1.  **Implement Authentication**: Create a full login/logout system using JWTs. Hash passwords with bcrypt. Users should be stored in the `users` table.
+2.  **Implement Roles**: Define `Admin` and `Staff` roles in a `roles` table. Assign a role to each user.
+3.  **Protect Routes**: Secure all backend API endpoints. For example, only Admins can access product creation endpoints, while Staff can access stock movement endpoints.
+4.  **Conditional UI**: The frontend UI should adapt based on the logged-in user's role, hiding or disabling elements they don't have permission to use.
+
+## Final Action
+
+Analyze the existing code, then begin the evolution. Implement all phases as described, transforming the current POS mockup into a full-stack, multi-module, production-ready application. Deploy the final result to a public URL for review.
