@@ -1,0 +1,372 @@
+import { useState, useMemo } from "react";
+import { Layout } from "@/components/layout";
+import { api, type Dish, type DailyMenu } from "@/lib/api";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { Plus, Edit2, Trash2, Calendar, Utensils, Save, Search } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Checkbox } from "@/components/ui/checkbox";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { Badge } from "@/components/ui/badge";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
+import { useToast } from "@/hooks/use-toast";
+
+export default function Kitchen() {
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+  const [dishSearch, setDishSearch] = useState("");
+  const [selectedDate, setSelectedDate] = useState(new Date().toISOString().split("T")[0]);
+  
+  // Dishes CRUD State
+  const [isDishDialogOpen, setIsDishDialogOpen] = useState(false);
+  const [editingDish, setEditingDish] = useState<Dish | null>(null);
+  const [dishFormData, setDishFormData] = useState({
+    name: "",
+    description: "",
+    category: "",
+  });
+
+  // Queries
+  const { data: dishes = [], isLoading: isLoadingDishes } = useQuery({
+    queryKey: ["/api/dishes"],
+    queryFn: api.getDishes,
+  });
+
+  const { data: dailyMenus = [], isLoading: isLoadingMenus } = useQuery({
+    queryKey: ["/api/daily-menus"],
+    queryFn: api.getDailyMenus,
+  });
+
+  // Mutations
+  const createDishMutation = useMutation({
+    mutationFn: api.createDish,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/dishes"] });
+      setIsDishDialogOpen(false);
+      toast({ title: "Dish created" });
+    },
+  });
+
+  const updateDishMutation = useMutation({
+    mutationFn: ({ id, data }: { id: string; data: Partial<Dish> }) => api.updateDish(id, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/dishes"] });
+      setIsDishDialogOpen(false);
+      toast({ title: "Dish updated" });
+    },
+  });
+
+  const deleteDishMutation = useMutation({
+    mutationFn: api.deleteDish,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/dishes"] });
+      toast({ title: "Dish deleted" });
+    },
+  });
+
+  const createMenuMutation = useMutation({
+    mutationFn: api.createDailyMenu,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/daily-menus"] });
+      toast({ title: "Menu saved" });
+    },
+  });
+
+  const updateMenuMutation = useMutation({
+    mutationFn: ({ id, data }: { id: string; data: Partial<DailyMenu> }) => api.updateDailyMenu(id, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/daily-menus"] });
+      toast({ title: "Menu updated" });
+    },
+  });
+
+  // Computed
+  const filteredDishes = useMemo(() => {
+    return dishes.filter(d => 
+      d.name.toLowerCase().includes(dishSearch.toLowerCase()) ||
+      d.category?.toLowerCase().includes(dishSearch.toLowerCase())
+    );
+  }, [dishes, dishSearch]);
+
+  const currentMenu = useMemo(() => {
+    return dailyMenus.find(m => m.date.split("T")[0] === selectedDate);
+  }, [dailyMenus, selectedDate]);
+
+  const [selectedDishIds, setSelectedDishIds] = useState<string[]>([]);
+
+  useMemo(() => {
+    if (currentMenu) {
+      setSelectedDishIds(currentMenu.dishIds);
+    } else {
+      setSelectedDishIds([]);
+    }
+  }, [currentMenu]);
+
+  // Handlers
+  const handleOpenCreateDish = () => {
+    setEditingDish(null);
+    setDishFormData({ name: "", description: "", category: "" });
+    setIsDishDialogOpen(true);
+  };
+
+  const handleOpenEditDish = (dish: Dish) => {
+    setEditingDish(dish);
+    setDishFormData({
+      name: dish.name,
+      description: dish.description || "",
+      category: dish.category || "",
+    });
+    setIsDishDialogOpen(true);
+  };
+
+  const handleSaveDish = () => {
+    if (!dishFormData.name) {
+      toast({ variant: "destructive", title: "Name is required" });
+      return;
+    }
+
+    if (editingDish) {
+      updateDishMutation.mutate({ id: editingDish.id, data: dishFormData });
+    } else {
+      createDishMutation.mutate(dishFormData);
+    }
+  };
+
+  const handleSaveMenu = () => {
+    if (currentMenu) {
+      updateMenuMutation.mutate({ 
+        id: currentMenu.id, 
+        data: { dishIds: selectedDishIds } 
+      });
+    } else {
+      createMenuMutation.mutate({ 
+        date: selectedDate, 
+        dishIds: selectedDishIds 
+      });
+    }
+  };
+
+  const toggleDishSelection = (dishId: string) => {
+    setSelectedDishIds(prev => 
+      prev.includes(dishId) 
+        ? prev.filter(id => id !== dishId) 
+        : [...prev, dishId]
+    );
+  };
+
+  return (
+    <Layout>
+      <div className="p-6 h-full flex flex-col">
+        <div className="flex justify-between items-center mb-6">
+          <h1 className="text-3xl font-bold tracking-tight">Kitchen & Menu</h1>
+        </div>
+
+        <Tabs defaultValue="dishes" className="flex-1 flex flex-col overflow-hidden">
+          <TabsList className="grid w-[400px] grid-cols-2 mb-6">
+            <TabsTrigger value="dishes" data-testid="tab-dishes">Dishes</TabsTrigger>
+            <TabsTrigger value="daily-menu" data-testid="tab-daily-menu">Daily Menu</TabsTrigger>
+          </TabsList>
+
+          <TabsContent value="dishes" className="flex-1 flex flex-col overflow-hidden m-0">
+            <Card className="flex-1 flex flex-col overflow-hidden">
+              <CardHeader className="flex flex-row items-center justify-between space-y-0">
+                <div>
+                  <CardTitle>Dishes Registry</CardTitle>
+                  <CardDescription>Manage all dishes available in the system.</CardDescription>
+                </div>
+                <div className="flex items-center gap-4">
+                  <div className="relative w-64">
+                    <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+                    <Input
+                      placeholder="Search dishes..."
+                      className="pl-9"
+                      value={dishSearch}
+                      onChange={(e) => setDishSearch(e.target.value)}
+                      data-testid="input-search-dishes"
+                    />
+                  </div>
+                  <Button onClick={handleOpenCreateDish} data-testid="button-add-dish">
+                    <Plus className="w-4 h-4 mr-2" />
+                    Add Dish
+                  </Button>
+                </div>
+              </CardHeader>
+              <CardContent className="flex-1 overflow-hidden p-0">
+                <ScrollArea className="h-full">
+                  <div className="p-6">
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                      {filteredDishes.map((dish) => (
+                        <div key={dish.id} className="p-4 border rounded-lg bg-card hover:border-primary/50 transition-colors" data-testid={`card-dish-${dish.id}`}>
+                          <div className="flex justify-between items-start mb-2">
+                            <div>
+                              <h3 className="font-bold text-lg">{dish.name}</h3>
+                              {dish.category && (
+                                <Badge variant="secondary" className="mt-1" data-testid={`badge-category-${dish.id}`}>
+                                  {dish.category}
+                                </Badge>
+                              )}
+                            </div>
+                            <div className="flex gap-2">
+                              <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => handleOpenEditDish(dish)} data-testid={`button-edit-dish-${dish.id}`}>
+                                <Edit2 className="h-4 w-4" />
+                              </Button>
+                              <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => deleteDishMutation.mutate(dish.id)} data-testid={`button-delete-dish-${dish.id}`}>
+                                <Trash2 className="h-4 w-4" />
+                              </Button>
+                            </div>
+                          </div>
+                          <p className="text-sm text-muted-foreground line-clamp-2">
+                            {dish.description || "No description provided."}
+                          </p>
+                        </div>
+                      ))}
+                      {filteredDishes.length === 0 && (
+                        <div className="col-span-full text-center py-20 text-muted-foreground">
+                          No dishes found.
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </ScrollArea>
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          <TabsContent value="daily-menu" className="flex-1 flex flex-col overflow-hidden m-0">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6 flex-1 overflow-hidden">
+              <Card className="flex flex-col">
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2">
+                    <Calendar className="w-5 h-5 text-primary" />
+                    Select Date
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <Input
+                    type="date"
+                    value={selectedDate}
+                    onChange={(e) => setSelectedDate(e.target.value)}
+                    className="mb-6"
+                    data-testid="input-menu-date"
+                  />
+                  <div className="space-y-4">
+                    <div className="p-4 bg-muted/50 rounded-lg border border-dashed">
+                      <p className="text-sm font-medium text-center">
+                        {currentMenu ? "Menu exists for this date." : "No menu set for this date."}
+                      </p>
+                    </div>
+                    <Button 
+                      className="w-full h-12 text-lg" 
+                      onClick={handleSaveMenu}
+                      disabled={createMenuMutation.isPending || updateMenuMutation.isPending}
+                      data-testid="button-save-menu"
+                    >
+                      <Save className="w-5 h-5 mr-2" />
+                      Save Menu
+                    </Button>
+                  </div>
+                </CardContent>
+              </Card>
+
+              <Card className="md:col-span-2 flex flex-col overflow-hidden">
+                <CardHeader>
+                  <div className="flex justify-between items-center">
+                    <div>
+                      <CardTitle className="flex items-center gap-2">
+                        <Utensils className="w-5 h-5 text-primary" />
+                        Dishes Selection
+                      </CardTitle>
+                      <CardDescription>Select the dishes to include in the menu for {selectedDate}.</CardDescription>
+                    </div>
+                    <Badge variant="outline" className="text-lg px-3 py-1">
+                      {selectedDishIds.length} Selected
+                    </Badge>
+                  </div>
+                </CardHeader>
+                <CardContent className="flex-1 overflow-hidden p-0">
+                  <ScrollArea className="h-full">
+                    <div className="p-6">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        {dishes.map((dish) => (
+                          <div
+                            key={dish.id}
+                            className={`flex items-center space-x-3 p-3 rounded-lg border transition-all cursor-pointer ${
+                              selectedDishIds.includes(dish.id)
+                                ? "bg-primary/10 border-primary shadow-sm"
+                                : "hover:bg-muted"
+                            }`}
+                            onClick={() => toggleDishSelection(dish.id)}
+                            data-testid={`checkbox-dish-${dish.id}`}
+                          >
+                            <Checkbox
+                              checked={selectedDishIds.includes(dish.id)}
+                              onCheckedChange={() => toggleDishSelection(dish.id)}
+                              data-testid={`checkbox-input-${dish.id}`}
+                            />
+                            <div className="flex-1 min-w-0">
+                              <p className="text-sm font-medium leading-none truncate">{dish.name}</p>
+                              {dish.category && (
+                                <p className="text-xs text-muted-foreground mt-1">{dish.category}</p>
+                              )}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  </ScrollArea>
+                </CardContent>
+              </Card>
+            </div>
+          </TabsContent>
+        </Tabs>
+
+        {/* Dish Create/Edit Dialog */}
+        <Dialog open={isDishDialogOpen} onOpenChange={setIsDishDialogOpen}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>{editingDish ? "Edit Dish" : "Add New Dish"}</DialogTitle>
+              <DialogDescription>
+                Fill in the details for the dish.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-4 py-4">
+              <div className="space-y-2">
+                <label className="text-sm font-medium">Name</label>
+                <Input
+                  value={dishFormData.name}
+                  onChange={(e) => setDishFormData({ ...dishFormData, name: e.target.value })}
+                  placeholder="e.g. Grilled Chicken"
+                  data-testid="input-dish-name"
+                />
+              </div>
+              <div className="space-y-2">
+                <label className="text-sm font-medium">Category</label>
+                <Input
+                  value={dishFormData.category}
+                  onChange={(e) => setDishFormData({ ...dishFormData, category: e.target.value })}
+                  placeholder="e.g. Main Course, Salad, Pasta"
+                  data-testid="input-dish-category"
+                />
+              </div>
+              <div className="space-y-2">
+                <label className="text-sm font-medium">Description</label>
+                <Input
+                  value={dishFormData.description}
+                  onChange={(e) => setDishFormData({ ...dishFormData, description: e.target.value })}
+                  placeholder="Brief description of the dish"
+                  data-testid="input-dish-description"
+                />
+              </div>
+            </div>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setIsDishDialogOpen(false)} data-testid="button-cancel-dish">Cancel</Button>
+              <Button onClick={handleSaveDish} data-testid="button-save-dish">Save Dish</Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      </div>
+    </Layout>
+  );
+}

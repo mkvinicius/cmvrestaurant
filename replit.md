@@ -1,0 +1,80 @@
+# RestaurantOS
+
+Full-stack restaurant management system built with React + Express + PostgreSQL.
+
+## Architecture
+
+- **Frontend**: React 19 + Vite + TanStack Query + Tailwind CSS + shadcn/ui
+- **Backend**: Express.js (Node.js) with RESTful API
+- **Database**: PostgreSQL via Drizzle ORM
+- **State**: Zustand for local app state (station ID, online/offline, sync queue)
+- **Routing**: wouter (frontend), Express routes (backend)
+
+## Project Structure
+
+```
+shared/schema.ts       - Drizzle schema (all tables + types)
+server/
+  index.ts             - Express server entry point
+  db.ts                - Database connection (Drizzle + pg Pool)
+  storage.ts           - DatabaseStorage class (all CRUD operations)
+  routes.ts            - REST API endpoints (/api/*)
+client/src/
+  lib/
+    api.ts             - Frontend API helper + TypeScript types
+    store.ts           - Zustand store (station, online/offline, sync queue)
+    queryClient.ts     - TanStack Query client setup
+  components/
+    layout.tsx         - Main layout with nav, online status, sync indicator
+    ui/                - shadcn/ui components
+  pages/
+    dashboard.tsx      - Terminal selection + module navigation
+    cashier.tsx        - POS cashier (order queue, payment with change calc, receipt)
+    scale.tsx          - Scale terminal (weight input, keyboard-only, beverage shortcuts)
+    inventory.tsx      - Product CRUD, stock movements, activity logs
+    kitchen.tsx        - Dish management + daily menu planner
+    customers.tsx      - Customer registration + management
+    closing.tsx        - Daily sales summary by payment method
+```
+
+## Database Tables
+
+users, categories, products, orders, order_items, payments, customers,
+stock_movements, activity_logs, dishes, daily_menus, sync_events
+
+## Key Features
+
+- **Offline-first**: Real navigator.onLine detection, sync queue for pending actions
+- **Keyboard-only POS**: Enter to submit, F2/F3/F4 for payment methods, *1/*2 for drinks
+- **Cash change calc**: Cashier calculates troco automatically
+- **Receipt simulation**: Non-fiscal receipt shown after payment
+- **Multi-terminal**: Cashier + Scale stations with station ID tracking
+- **Inventory**: Full product CRUD + stock IN/OUT/ADJUSTMENT movements
+- **Kitchen**: Dish management + daily menu builder
+- **Daily Closing**: Sales summary grouped by payment method
+
+## Commands
+
+- `npm run dev` - Start dev server (port 5000)
+- `npm run db:push` - Push schema to database
+- `npm run build` - Build for production
+
+## API Endpoints
+
+All prefixed with `/api/`:
+- Products: GET/POST /products, PATCH/DELETE /products/:id
+- Orders: GET /orders, GET /orders/active, POST /orders, PATCH /orders/:id
+- Order Items: POST /orders/:id/items, GET /orders/:id/items
+- Payments: POST /payments, GET /payments/daily-summary?date=YYYY-MM-DD
+- Customers: GET/POST /customers, PATCH /customers/:id
+- Dishes: GET/POST /dishes, PATCH/DELETE /dishes/:id
+- Daily Menus: GET /daily-menus, POST /daily-menus, PATCH /daily-menus/:id
+- Stock: GET/POST /stock-movements
+- Activity Logs: GET /activity-logs
+- Seed: POST /seed (initial product data)
+
+## Design
+
+- Fonts: Inter (UI) + Space Mono (monospace/numeric)
+- Color tokens for order statuses (Open=gray, Ready=blue, Pending=yellow, Paid=green, Cancelled=red)
+- Brazilian locale: R$ currency, comma decimal support

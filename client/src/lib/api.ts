@@ -1,0 +1,232 @@
+import { apiRequest } from "./queryClient";
+
+export type OrderStatus = "OPEN" | "READY_TO_PAY" | "PIX_PENDING" | "PAID" | "CANCELLED";
+export type UnitType = "KG" | "UN";
+export type PaymentMethod = "CASH" | "CREDIT" | "PIX";
+
+export interface Product {
+  id: string;
+  code: string;
+  name: string;
+  price: string;
+  unit: UnitType;
+  category: "BUFFET" | "DRINK" | "DESSERT" | "OTHER";
+  categoryId: string | null;
+  active: boolean;
+  stockQty: string;
+  minStock: string;
+  createdAt: string;
+}
+
+export interface OrderItem {
+  id: string;
+  orderId: string;
+  productId: string;
+  name: string;
+  quantity: string;
+  unitPrice: string;
+  subtotal: string;
+}
+
+export interface Order {
+  id: string;
+  customerName: string | null;
+  customerPhone: string | null;
+  customerId: string | null;
+  status: OrderStatus;
+  total: string;
+  stationId: string;
+  createdAt: string;
+  updatedAt: string;
+  items: OrderItem[];
+}
+
+export interface Payment {
+  id: string;
+  orderId: string;
+  method: PaymentMethod;
+  amount: string;
+  amountReceived: string | null;
+  change: string | null;
+  createdAt: string;
+}
+
+export interface DailySummary {
+  method: string;
+  total: string;
+  count: number;
+}
+
+export interface Customer {
+  id: string;
+  name: string;
+  phone: string | null;
+  email: string | null;
+  qrCode: string | null;
+  active: boolean;
+  createdAt: string;
+}
+
+export interface Dish {
+  id: string;
+  name: string;
+  description: string | null;
+  category: string | null;
+  active: boolean;
+  createdAt: string;
+}
+
+export interface DailyMenu {
+  id: string;
+  date: string;
+  dishIds: string[];
+  notes: string | null;
+  createdAt: string;
+}
+
+export interface StockMovement {
+  id: string;
+  productId: string;
+  type: "IN" | "OUT" | "ADJUSTMENT";
+  quantity: string;
+  reason: string | null;
+  userId: string | null;
+  createdAt: string;
+}
+
+export interface ActivityLog {
+  id: string;
+  action: string;
+  entity: string;
+  entityId: string | null;
+  details: string | null;
+  userId: string | null;
+  createdAt: string;
+}
+
+export const api = {
+  async getProducts(): Promise<Product[]> {
+    const res = await fetch("/api/products");
+    return res.json();
+  },
+
+  async createProduct(data: Partial<Product>): Promise<Product> {
+    const res = await apiRequest("POST", "/api/products", data);
+    return res.json();
+  },
+
+  async updateProduct(id: string, data: Partial<Product>): Promise<Product> {
+    const res = await apiRequest("PATCH", `/api/products/${id}`, data);
+    return res.json();
+  },
+
+  async deleteProduct(id: string): Promise<void> {
+    await apiRequest("DELETE", `/api/products/${id}`);
+  },
+
+  async getActiveOrders(): Promise<Order[]> {
+    const res = await fetch("/api/orders/active");
+    return res.json();
+  },
+
+  async getAllOrders(): Promise<Order[]> {
+    const res = await fetch("/api/orders");
+    return res.json();
+  },
+
+  async getOrder(id: string): Promise<Order> {
+    const res = await fetch(`/api/orders/${id}`);
+    return res.json();
+  },
+
+  async createOrder(data: { customerName?: string; customerPhone?: string; stationId?: string }): Promise<Order> {
+    const res = await apiRequest("POST", "/api/orders", data);
+    return res.json();
+  },
+
+  async updateOrder(id: string, data: Partial<Order>): Promise<Order> {
+    const res = await apiRequest("PATCH", `/api/orders/${id}`, data);
+    return res.json();
+  },
+
+  async addItemToOrder(orderId: string, item: { productId: string; name: string; quantity: string; unitPrice: string; subtotal: string }): Promise<OrderItem> {
+    const res = await apiRequest("POST", `/api/orders/${orderId}/items`, item);
+    return res.json();
+  },
+
+  async processPayment(data: { orderId: string; method: PaymentMethod; amount: string; amountReceived?: string; change?: string }): Promise<Payment> {
+    const res = await apiRequest("POST", "/api/payments", data);
+    return res.json();
+  },
+
+  async getDailySummary(date?: string): Promise<DailySummary[]> {
+    const d = date || new Date().toISOString().split("T")[0];
+    const res = await fetch(`/api/payments/daily-summary?date=${d}`);
+    return res.json();
+  },
+
+  async getCustomers(): Promise<Customer[]> {
+    const res = await fetch("/api/customers");
+    return res.json();
+  },
+
+  async createCustomer(data: { name: string; phone?: string; email?: string }): Promise<Customer> {
+    const res = await apiRequest("POST", "/api/customers", data);
+    return res.json();
+  },
+
+  async updateCustomer(id: string, data: Partial<Customer>): Promise<Customer> {
+    const res = await apiRequest("PATCH", `/api/customers/${id}`, data);
+    return res.json();
+  },
+
+  async getDishes(): Promise<Dish[]> {
+    const res = await fetch("/api/dishes");
+    return res.json();
+  },
+
+  async createDish(data: { name: string; description?: string; category?: string }): Promise<Dish> {
+    const res = await apiRequest("POST", "/api/dishes", data);
+    return res.json();
+  },
+
+  async updateDish(id: string, data: Partial<Dish>): Promise<Dish> {
+    const res = await apiRequest("PATCH", `/api/dishes/${id}`, data);
+    return res.json();
+  },
+
+  async deleteDish(id: string): Promise<void> {
+    await apiRequest("DELETE", `/api/dishes/${id}`);
+  },
+
+  async getDailyMenus(): Promise<DailyMenu[]> {
+    const res = await fetch("/api/daily-menus");
+    return res.json();
+  },
+
+  async createDailyMenu(data: { date: string; dishIds: string[]; notes?: string }): Promise<DailyMenu> {
+    const res = await apiRequest("POST", "/api/daily-menus", data);
+    return res.json();
+  },
+
+  async updateDailyMenu(id: string, data: Partial<DailyMenu>): Promise<DailyMenu> {
+    const res = await apiRequest("PATCH", `/api/daily-menus/${id}`, data);
+    return res.json();
+  },
+
+  async getStockMovements(productId?: string): Promise<StockMovement[]> {
+    const url = productId ? `/api/stock-movements?productId=${productId}` : "/api/stock-movements";
+    const res = await fetch(url);
+    return res.json();
+  },
+
+  async createStockMovement(data: { productId: string; type: "IN" | "OUT" | "ADJUSTMENT"; quantity: string; reason?: string }): Promise<StockMovement> {
+    const res = await apiRequest("POST", "/api/stock-movements", data);
+    return res.json();
+  },
+
+  async getActivityLogs(limit?: number): Promise<ActivityLog[]> {
+    const res = await fetch(`/api/activity-logs?limit=${limit || 100}`);
+    return res.json();
+  },
+};

@@ -7,6 +7,10 @@ import NotFound from "@/pages/not-found";
 import Dashboard from "@/pages/dashboard";
 import Cashier from "@/pages/cashier";
 import ScaleTerminal from "@/pages/scale";
+import Inventory from "@/pages/inventory";
+import Kitchen from "@/pages/kitchen";
+import Customers from "@/pages/customers";
+import Closing from "@/pages/closing";
 
 function Router() {
   return (
@@ -14,6 +18,10 @@ function Router() {
       <Route path="/" component={Dashboard} />
       <Route path="/cashier" component={Cashier} />
       <Route path="/scale" component={ScaleTerminal} />
+      <Route path="/inventory" component={Inventory} />
+      <Route path="/kitchen" component={Kitchen} />
+      <Route path="/customers" component={Customers} />
+      <Route path="/closing" component={Closing} />
       <Route component={NotFound} />
     </Switch>
   );
