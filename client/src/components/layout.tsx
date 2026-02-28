@@ -1,14 +1,15 @@
 import { Link, useLocation } from "wouter";
 import { useAppStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
-import { Wifi, WifiOff, RefreshCw, LayoutGrid, Monitor, Scale, Package, ChefHat, Users, BarChart3 } from "lucide-react";
+import { Wifi, WifiOff, RefreshCw, LayoutGrid, Monitor, Scale, Package, ChefHat, Users, BarChart3, Menu, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Toaster } from "@/components/ui/toaster";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 
 export function Layout({ children }: { children: React.ReactNode }) {
   const [location] = useLocation();
   const { stationId, isOnline, setOnline, syncQueue, processSyncQueue } = useAppStore();
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const pendingEvents = syncQueue.filter(e => e.status === 'PENDING').length;
 
@@ -30,32 +31,36 @@ export function Layout({ children }: { children: React.ReactNode }) {
     }
   }, [isOnline, pendingEvents, processSyncQueue]);
 
+  useEffect(() => {
+    setMobileMenuOpen(false);
+  }, [location]);
+
   const navItems = [
     { href: "/", label: "Terminal", icon: LayoutGrid },
-    { href: "/cashier", label: "Cashier", icon: Monitor },
-    { href: "/scale", label: "Scale", icon: Scale },
-    { href: "/inventory", label: "Inventory", icon: Package },
-    { href: "/kitchen", label: "Kitchen", icon: ChefHat },
-    { href: "/customers", label: "Customers", icon: Users },
-    { href: "/closing", label: "Closing", icon: BarChart3 },
+    { href: "/cashier", label: "Caixa", icon: Monitor },
+    { href: "/scale", label: "Balança", icon: Scale },
+    { href: "/inventory", label: "Estoque", icon: Package },
+    { href: "/kitchen", label: "Cozinha", icon: ChefHat },
+    { href: "/customers", label: "Clientes", icon: Users },
+    { href: "/closing", label: "Fechamento", icon: BarChart3 },
   ];
 
   return (
     <div className="min-h-screen bg-background font-sans text-foreground flex flex-col">
-      <header className="border-b bg-card px-4 py-2 flex items-center justify-between sticky top-0 z-50">
-        <div className="flex items-center gap-3">
+      <header className="border-b bg-card px-3 md:px-4 py-2 flex items-center justify-between sticky top-0 z-50">
+        <div className="flex items-center gap-2 md:gap-3">
           <Link href="/">
-            <div className="font-mono font-bold text-lg tracking-tight flex items-center gap-2 cursor-pointer hover:opacity-80 transition-opacity" data-testid="link-home">
-              <div className="h-8 w-8 bg-primary rounded-md flex items-center justify-center text-primary-foreground text-xs font-bold">
+            <div className="font-mono font-bold text-base md:text-lg tracking-tight flex items-center gap-2 cursor-pointer hover:opacity-80 transition-opacity" data-testid="link-home">
+              <div className="h-7 w-7 md:h-8 md:w-8 bg-primary rounded-md flex items-center justify-center text-primary-foreground text-[10px] md:text-xs font-bold">
                 OS
               </div>
-              <span>RestaurantOS</span>
+              <span className="hidden sm:inline">RestaurantOS</span>
             </div>
           </Link>
 
-          <div className="h-6 w-px bg-border mx-1" />
+          <div className="h-6 w-px bg-border mx-1 hidden md:block" />
 
-          <nav className="flex items-center gap-1">
+          <nav className="hidden lg:flex items-center gap-1">
             {navItems.map(item => (
               <Link key={item.href} href={item.href}>
                 <Button
@@ -70,10 +75,20 @@ export function Layout({ children }: { children: React.ReactNode }) {
               </Link>
             ))}
           </nav>
+
+          <Button
+            variant="ghost"
+            size="icon"
+            className="lg:hidden h-8 w-8"
+            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+            data-testid="button-mobile-menu"
+          >
+            {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+          </Button>
         </div>
 
-        <div className="flex items-center gap-3">
-          <div className="flex items-center gap-1 text-xs text-muted-foreground bg-muted/50 px-2 py-1 rounded-full border">
+        <div className="flex items-center gap-2 md:gap-3">
+          <div className="hidden sm:flex items-center gap-1 text-xs text-muted-foreground bg-muted/50 px-2 py-1 rounded-full border">
             {stationId === 'cashier' && <Monitor className="w-3 h-3" />}
             {stationId.startsWith('scale') && <Scale className="w-3 h-3" />}
             <span className="capitalize font-medium">{stationId}</span>
@@ -81,8 +96,8 @@ export function Layout({ children }: { children: React.ReactNode }) {
 
           {pendingEvents > 0 && (
             <div className="flex items-center gap-1.5">
-              <span className="text-xs font-medium text-muted-foreground tabular-nums">
-                {pendingEvents} pending
+              <span className="text-xs font-medium text-muted-foreground tabular-nums hidden sm:inline">
+                {pendingEvents}
               </span>
               <Button
                 variant="outline"
@@ -97,16 +112,34 @@ export function Layout({ children }: { children: React.ReactNode }) {
           )}
 
           <div className={cn(
-            "flex items-center gap-1.5 px-2 py-1 rounded-full text-xs font-medium border",
+            "flex items-center gap-1 px-2 py-1 rounded-full text-xs font-medium border",
             isOnline
               ? "bg-green-500/10 text-green-700 border-green-500/20"
               : "bg-red-500/10 text-red-700 border-red-500/20"
           )}>
             {isOnline ? <Wifi className="w-3 h-3" /> : <WifiOff className="w-3 h-3" />}
-            {isOnline ? "Online" : "Offline"}
+            <span className="hidden sm:inline">{isOnline ? "Online" : "Offline"}</span>
           </div>
         </div>
       </header>
+
+      {mobileMenuOpen && (
+        <div className="lg:hidden border-b bg-card px-3 py-2 flex flex-wrap gap-1 animate-in slide-in-from-top-1 duration-200 z-40">
+          {navItems.map(item => (
+            <Link key={item.href} href={item.href}>
+              <Button
+                variant={location === item.href ? "secondary" : "ghost"}
+                size="sm"
+                className={cn("gap-1.5 text-xs h-9 flex-1", location === item.href && "font-semibold")}
+                data-testid={`nav-mobile-${item.label.toLowerCase()}`}
+              >
+                <item.icon className="w-4 h-4" />
+                {item.label}
+              </Button>
+            </Link>
+          ))}
+        </div>
+      )}
 
       <main className="flex-1 relative overflow-hidden flex flex-col">
         {children}

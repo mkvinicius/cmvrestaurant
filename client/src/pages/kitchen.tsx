@@ -158,26 +158,26 @@ export default function Kitchen() {
 
   return (
     <Layout>
-      <div className="p-6 h-full flex flex-col">
-        <div className="flex justify-between items-center mb-6">
-          <h1 className="text-3xl font-bold tracking-tight">Kitchen & Menu</h1>
+      <div className="p-3 md:p-6 h-full flex flex-col">
+        <div className="flex justify-between items-center mb-3 md:mb-6">
+          <h1 className="text-xl md:text-3xl font-bold tracking-tight">Kitchen & Menu</h1>
         </div>
 
         <Tabs defaultValue="dishes" className="flex-1 flex flex-col overflow-hidden">
-          <TabsList className="grid w-[400px] grid-cols-2 mb-6">
-            <TabsTrigger value="dishes" data-testid="tab-dishes">Dishes</TabsTrigger>
-            <TabsTrigger value="daily-menu" data-testid="tab-daily-menu">Daily Menu</TabsTrigger>
+          <TabsList className="grid w-full sm:w-[400px] grid-cols-2 mb-3 md:mb-6">
+            <TabsTrigger value="dishes" className="text-sm md:text-base" data-testid="tab-dishes">Dishes</TabsTrigger>
+            <TabsTrigger value="daily-menu" className="text-sm md:text-base" data-testid="tab-daily-menu">Daily Menu</TabsTrigger>
           </TabsList>
 
           <TabsContent value="dishes" className="flex-1 flex flex-col overflow-hidden m-0">
             <Card className="flex-1 flex flex-col overflow-hidden">
-              <CardHeader className="flex flex-row items-center justify-between space-y-0">
+              <CardHeader className="flex flex-col sm:flex-row items-start sm:items-center justify-between space-y-3 sm:space-y-0 p-3 md:p-6">
                 <div>
-                  <CardTitle>Dishes Registry</CardTitle>
-                  <CardDescription>Manage all dishes available in the system.</CardDescription>
+                  <CardTitle className="text-base md:text-lg">Dishes Registry</CardTitle>
+                  <CardDescription className="text-xs md:text-sm">Manage all dishes available in the system.</CardDescription>
                 </div>
-                <div className="flex items-center gap-4">
-                  <div className="relative w-64">
+                <div className="flex items-center gap-2 md:gap-4 w-full sm:w-auto">
+                  <div className="relative flex-1 sm:w-64 sm:flex-none">
                     <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
                     <Input
                       placeholder="Search dishes..."
@@ -187,43 +187,44 @@ export default function Kitchen() {
                       data-testid="input-search-dishes"
                     />
                   </div>
-                  <Button onClick={handleOpenCreateDish} data-testid="button-add-dish">
-                    <Plus className="w-4 h-4 mr-2" />
-                    Add Dish
+                  <Button size="sm" className="md:size-default text-sm md:text-base" onClick={handleOpenCreateDish} data-testid="button-add-dish">
+                    <Plus className="w-4 h-4 mr-1 md:mr-2" />
+                    <span className="hidden sm:inline">Add Dish</span>
+                    <span className="sm:hidden">Add</span>
                   </Button>
                 </div>
               </CardHeader>
               <CardContent className="flex-1 overflow-hidden p-0">
                 <ScrollArea className="h-full">
-                  <div className="p-6">
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                  <div className="p-3 md:p-6">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 md:gap-4">
                       {filteredDishes.map((dish) => (
-                        <div key={dish.id} className="p-4 border rounded-lg bg-card hover:border-primary/50 transition-colors" data-testid={`card-dish-${dish.id}`}>
+                        <div key={dish.id} className="p-3 md:p-4 border rounded-lg bg-card hover:border-primary/50 transition-colors" data-testid={`card-dish-${dish.id}`}>
                           <div className="flex justify-between items-start mb-2">
                             <div>
-                              <h3 className="font-bold text-lg">{dish.name}</h3>
+                              <h3 className="font-bold text-sm md:text-lg">{dish.name}</h3>
                               {dish.category && (
-                                <Badge variant="secondary" className="mt-1" data-testid={`badge-category-${dish.id}`}>
+                                <Badge variant="secondary" className="mt-1 text-xs" data-testid={`badge-category-${dish.id}`}>
                                   {dish.category}
                                 </Badge>
                               )}
                             </div>
-                            <div className="flex gap-2">
-                              <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => handleOpenEditDish(dish)} data-testid={`button-edit-dish-${dish.id}`}>
-                                <Edit2 className="h-4 w-4" />
+                            <div className="flex gap-1 md:gap-2">
+                              <Button variant="ghost" size="icon" className="h-7 w-7 md:h-8 md:w-8" onClick={() => handleOpenEditDish(dish)} data-testid={`button-edit-dish-${dish.id}`}>
+                                <Edit2 className="h-3.5 w-3.5 md:h-4 md:w-4" />
                               </Button>
-                              <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => deleteDishMutation.mutate(dish.id)} data-testid={`button-delete-dish-${dish.id}`}>
-                                <Trash2 className="h-4 w-4" />
+                              <Button variant="ghost" size="icon" className="h-7 w-7 md:h-8 md:w-8 text-destructive" onClick={() => deleteDishMutation.mutate(dish.id)} data-testid={`button-delete-dish-${dish.id}`}>
+                                <Trash2 className="h-3.5 w-3.5 md:h-4 md:w-4" />
                               </Button>
                             </div>
                           </div>
-                          <p className="text-sm text-muted-foreground line-clamp-2">
+                          <p className="text-xs md:text-sm text-muted-foreground line-clamp-2">
                             {dish.description || "No description provided."}
                           </p>
                         </div>
                       ))}
                       {filteredDishes.length === 0 && (
-                        <div className="col-span-full text-center py-20 text-muted-foreground">
+                        <div className="col-span-full text-center py-10 md:py-20 text-muted-foreground text-sm md:text-base">
                           No dishes found.
                         </div>
                       )}
@@ -235,35 +236,35 @@ export default function Kitchen() {
           </TabsContent>
 
           <TabsContent value="daily-menu" className="flex-1 flex flex-col overflow-hidden m-0">
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6 flex-1 overflow-hidden">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3 md:gap-6 flex-1 overflow-hidden">
               <Card className="flex flex-col">
-                <CardHeader>
-                  <CardTitle className="flex items-center gap-2">
-                    <Calendar className="w-5 h-5 text-primary" />
+                <CardHeader className="p-3 md:p-6">
+                  <CardTitle className="flex items-center gap-2 text-base md:text-lg">
+                    <Calendar className="w-4 h-4 md:w-5 md:h-5 text-primary" />
                     Select Date
                   </CardTitle>
                 </CardHeader>
-                <CardContent>
+                <CardContent className="p-3 md:p-6 pt-0 md:pt-0">
                   <Input
                     type="date"
                     value={selectedDate}
                     onChange={(e) => setSelectedDate(e.target.value)}
-                    className="mb-6"
+                    className="mb-3 md:mb-6"
                     data-testid="input-menu-date"
                   />
-                  <div className="space-y-4">
-                    <div className="p-4 bg-muted/50 rounded-lg border border-dashed">
-                      <p className="text-sm font-medium text-center">
+                  <div className="space-y-3 md:space-y-4">
+                    <div className="p-3 md:p-4 bg-muted/50 rounded-lg border border-dashed">
+                      <p className="text-xs md:text-sm font-medium text-center">
                         {currentMenu ? "Menu exists for this date." : "No menu set for this date."}
                       </p>
                     </div>
                     <Button 
-                      className="w-full h-12 text-lg" 
+                      className="w-full h-10 md:h-12 text-sm md:text-lg" 
                       onClick={handleSaveMenu}
                       disabled={createMenuMutation.isPending || updateMenuMutation.isPending}
                       data-testid="button-save-menu"
                     >
-                      <Save className="w-5 h-5 mr-2" />
+                      <Save className="w-4 h-4 md:w-5 md:h-5 mr-2" />
                       Save Menu
                     </Button>
                   </div>
@@ -271,28 +272,28 @@ export default function Kitchen() {
               </Card>
 
               <Card className="md:col-span-2 flex flex-col overflow-hidden">
-                <CardHeader>
-                  <div className="flex justify-between items-center">
+                <CardHeader className="p-3 md:p-6">
+                  <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
                     <div>
-                      <CardTitle className="flex items-center gap-2">
-                        <Utensils className="w-5 h-5 text-primary" />
+                      <CardTitle className="flex items-center gap-2 text-base md:text-lg">
+                        <Utensils className="w-4 h-4 md:w-5 md:h-5 text-primary" />
                         Dishes Selection
                       </CardTitle>
-                      <CardDescription>Select the dishes to include in the menu for {selectedDate}.</CardDescription>
+                      <CardDescription className="text-xs md:text-sm">Select the dishes to include in the menu for {selectedDate}.</CardDescription>
                     </div>
-                    <Badge variant="outline" className="text-lg px-3 py-1">
+                    <Badge variant="outline" className="text-sm md:text-lg px-2 md:px-3 py-0.5 md:py-1">
                       {selectedDishIds.length} Selected
                     </Badge>
                   </div>
                 </CardHeader>
                 <CardContent className="flex-1 overflow-hidden p-0">
                   <ScrollArea className="h-full">
-                    <div className="p-6">
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="p-3 md:p-6">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 md:gap-3">
                         {dishes.map((dish) => (
                           <div
                             key={dish.id}
-                            className={`flex items-center space-x-3 p-3 rounded-lg border transition-all cursor-pointer ${
+                            className={`flex items-center space-x-2 md:space-x-3 p-2 md:p-3 rounded-lg border transition-all cursor-pointer ${
                               selectedDishIds.includes(dish.id)
                                 ? "bg-primary/10 border-primary shadow-sm"
                                 : "hover:bg-muted"
@@ -306,7 +307,7 @@ export default function Kitchen() {
                               data-testid={`checkbox-input-${dish.id}`}
                             />
                             <div className="flex-1 min-w-0">
-                              <p className="text-sm font-medium leading-none truncate">{dish.name}</p>
+                              <p className="text-xs md:text-sm font-medium leading-none truncate">{dish.name}</p>
                               {dish.category && (
                                 <p className="text-xs text-muted-foreground mt-1">{dish.category}</p>
                               )}
@@ -324,16 +325,16 @@ export default function Kitchen() {
 
         {/* Dish Create/Edit Dialog */}
         <Dialog open={isDishDialogOpen} onOpenChange={setIsDishDialogOpen}>
-          <DialogContent>
+          <DialogContent className="max-w-[95vw] sm:max-w-lg">
             <DialogHeader>
-              <DialogTitle>{editingDish ? "Edit Dish" : "Add New Dish"}</DialogTitle>
-              <DialogDescription>
+              <DialogTitle className="text-base md:text-lg">{editingDish ? "Edit Dish" : "Add New Dish"}</DialogTitle>
+              <DialogDescription className="text-xs md:text-sm">
                 Fill in the details for the dish.
               </DialogDescription>
             </DialogHeader>
-            <div className="space-y-4 py-4">
-              <div className="space-y-2">
-                <label className="text-sm font-medium">Name</label>
+            <div className="space-y-3 md:space-y-4 py-3 md:py-4">
+              <div className="space-y-1.5 md:space-y-2">
+                <label className="text-xs md:text-sm font-medium">Name</label>
                 <Input
                   value={dishFormData.name}
                   onChange={(e) => setDishFormData({ ...dishFormData, name: e.target.value })}
@@ -341,8 +342,8 @@ export default function Kitchen() {
                   data-testid="input-dish-name"
                 />
               </div>
-              <div className="space-y-2">
-                <label className="text-sm font-medium">Category</label>
+              <div className="space-y-1.5 md:space-y-2">
+                <label className="text-xs md:text-sm font-medium">Category</label>
                 <Input
                   value={dishFormData.category}
                   onChange={(e) => setDishFormData({ ...dishFormData, category: e.target.value })}
@@ -350,8 +351,8 @@ export default function Kitchen() {
                   data-testid="input-dish-category"
                 />
               </div>
-              <div className="space-y-2">
-                <label className="text-sm font-medium">Description</label>
+              <div className="space-y-1.5 md:space-y-2">
+                <label className="text-xs md:text-sm font-medium">Description</label>
                 <Input
                   value={dishFormData.description}
                   onChange={(e) => setDishFormData({ ...dishFormData, description: e.target.value })}
@@ -360,9 +361,9 @@ export default function Kitchen() {
                 />
               </div>
             </div>
-            <DialogFooter>
-              <Button variant="outline" onClick={() => setIsDishDialogOpen(false)} data-testid="button-cancel-dish">Cancel</Button>
-              <Button onClick={handleSaveDish} data-testid="button-save-dish">Save Dish</Button>
+            <DialogFooter className="flex-col sm:flex-row gap-2 sm:gap-0">
+              <Button variant="outline" size="sm" className="md:size-default text-sm md:text-base" onClick={() => setIsDishDialogOpen(false)} data-testid="button-cancel-dish">Cancel</Button>
+              <Button size="sm" className="md:size-default text-sm md:text-base" onClick={handleSaveDish} data-testid="button-save-dish">Save Dish</Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>

@@ -78,3 +78,11 @@ All prefixed with `/api/`:
 - Fonts: Inter (UI) + Space Mono (monospace/numeric)
 - Color tokens for order statuses (Open=gray, Ready=blue, Pending=yellow, Paid=green, Cancelled=red)
 - Brazilian locale: R$ currency, comma decimal support
+- **Fully responsive**: Mobile (< 640px), Tablet (640-1024px), Desktop (> 1024px)
+  - Layout: hamburger menu on mobile (< lg), horizontal nav on desktop
+  - Cashier: master/detail pattern — order list on mobile, detail shows with back button
+  - Scale: side panel hidden on mobile, collapsible history card
+  - Inventory: card layout on mobile, table on desktop
+  - All dialogs: max-w-[95vw] on mobile
+  - Dashboard: cards stack vertically on mobile
+- UI language: Portuguese (PT-BR)

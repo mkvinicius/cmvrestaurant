@@ -66,15 +66,15 @@ export default function ClosingPage() {
 
   return (
     <Layout>
-      <div className="flex-1 space-y-4 p-4 md:p-8 pt-6 overflow-auto">
-        <div className="flex items-center justify-between space-y-2">
-          <h2 className="text-3xl font-bold tracking-tight">Daily Closing</h2>
+      <div className="flex-1 space-y-4 p-3 md:p-6 pt-6 overflow-auto">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+          <h2 className="text-2xl md:text-3xl font-bold tracking-tight">Daily Closing</h2>
           <div className="flex items-center space-x-2">
             <Input
               type="date"
               value={selectedDate}
               onChange={(e) => setSelectedDate(e.target.value)}
-              className="w-[200px]"
+              className="w-full sm:w-[200px]"
               data-testid="input-date-selector"
             />
           </div>
@@ -85,50 +85,65 @@ export default function ClosingPage() {
             <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
           </div>
         ) : (
-          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-            {["CASH", "CREDIT", "PIX"].map((method) => {
-              const data = summary?.find((s) => s.method === method) || { total: "0", count: 0 };
-              return (
-                <Card key={method} data-testid={`card-summary-${method.toLowerCase()}`}>
-                  <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                    <CardTitle className="text-sm font-medium">{method}</CardTitle>
-                    {getMethodIcon(method)}
-                  </CardHeader>
-                  <CardContent>
-                    <div className="text-2xl font-bold">{formatCurrency(data.total)}</div>
-                    <p className="text-xs text-muted-foreground">
-                      {data.count} transactions
-                    </p>
-                  </CardContent>
-                </Card>
-              );
-            })}
-            <Card className="bg-primary/5 border-primary/20" data-testid="card-summary-total">
+          <>
+            <Card className="bg-primary/5 border-primary/20 sm:hidden" data-testid="card-summary-total">
               <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                 <CardTitle className="text-sm font-medium">Grand Total</CardTitle>
                 <TrendingUp className="h-4 w-4 text-primary" />
               </CardHeader>
-              <CardContent>
+              <CardContent className="p-3 md:p-6 pt-0">
                 <div className="text-2xl font-bold text-primary">{formatCurrency(grandTotal)}</div>
                 <p className="text-xs text-muted-foreground">
                   Total for {format(new Date(selectedDate + "T12:00:00"), "PP", { locale: ptBR })}
                 </p>
               </CardContent>
             </Card>
-          </div>
+
+            <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
+              {["CASH", "CREDIT", "PIX"].map((method) => {
+                const data = summary?.find((s) => s.method === method) || { total: "0", count: 0 };
+                return (
+                  <Card key={method} data-testid={`card-summary-${method.toLowerCase()}`}>
+                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                      <CardTitle className="text-sm font-medium">{method}</CardTitle>
+                      {getMethodIcon(method)}
+                    </CardHeader>
+                    <CardContent className="p-3 md:p-6 pt-0">
+                      <div className="text-2xl font-bold">{formatCurrency(data.total)}</div>
+                      <p className="text-xs text-muted-foreground">
+                        {data.count} transactions
+                      </p>
+                    </CardContent>
+                  </Card>
+                );
+              })}
+              <Card className="hidden sm:block bg-primary/5 border-primary/20" data-testid="card-summary-total-desktop">
+                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                  <CardTitle className="text-sm font-medium">Grand Total</CardTitle>
+                  <TrendingUp className="h-4 w-4 text-primary" />
+                </CardHeader>
+                <CardContent className="p-3 md:p-6 pt-0">
+                  <div className="text-2xl font-bold text-primary">{formatCurrency(grandTotal)}</div>
+                  <p className="text-xs text-muted-foreground">
+                    Total for {format(new Date(selectedDate + "T12:00:00"), "PP", { locale: ptBR })}
+                  </p>
+                </CardContent>
+              </Card>
+            </div>
+          </>
         )}
 
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-7">
-          <Card className="col-span-4" data-testid="card-visual-representation">
+        <div className="grid gap-4 grid-cols-1 lg:grid-cols-7">
+          <Card className="lg:col-span-4" data-testid="card-visual-representation">
             <CardHeader>
-              <CardTitle>Sales Distribution</CardTitle>
+              <CardTitle className="text-base md:text-lg">Sales Distribution</CardTitle>
             </CardHeader>
-            <CardContent>
+            <CardContent className="p-3 md:p-6 pt-0">
               <div className="space-y-4 pt-4">
                 {summary && summary.length > 0 ? (
                   summary.map((s) => (
                     <div key={s.method} className="space-y-2">
-                      <div className="flex items-center justify-between text-sm">
+                      <div className="flex items-center justify-between text-xs sm:text-sm">
                         <span className="font-medium">{s.method}</span>
                         <span className="text-muted-foreground">{formatCurrency(s.total)}</span>
                       </div>
@@ -149,43 +164,45 @@ export default function ClosingPage() {
             </CardContent>
           </Card>
 
-          <Card className="col-span-3" data-testid="card-recent-orders">
+          <Card className="lg:col-span-3" data-testid="card-recent-orders">
             <CardHeader>
-              <CardTitle>Recent Paid Orders</CardTitle>
+              <CardTitle className="text-base md:text-lg">Recent Paid Orders</CardTitle>
             </CardHeader>
-            <CardContent>
+            <CardContent className="p-3 md:p-6 pt-0">
               <ScrollArea className="h-[300px]">
                 {loadingOrders ? (
                   <div className="flex h-full items-center justify-center">
                     <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
                   </div>
                 ) : filteredOrders && filteredOrders.length > 0 ? (
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>Time</TableHead>
-                        <TableHead>Customer</TableHead>
-                        <TableHead className="text-right">Total</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {filteredOrders
-                        .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
-                        .map((order) => (
-                          <TableRow key={order.id} data-testid={`row-order-${order.id}`}>
-                            <TableCell className="text-xs">
-                              {format(new Date(order.createdAt), "HH:mm")}
-                            </TableCell>
-                            <TableCell className="font-medium truncate max-w-[120px]">
-                              {order.customerName || "Walk-in"}
-                            </TableCell>
-                            <TableCell className="text-right font-mono">
-                              {formatCurrency(order.total)}
-                            </TableCell>
-                          </TableRow>
-                        ))}
-                    </TableBody>
-                  </Table>
+                  <div className="overflow-x-auto">
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead className="text-xs sm:text-sm">Time</TableHead>
+                          <TableHead className="text-xs sm:text-sm">Customer</TableHead>
+                          <TableHead className="text-right text-xs sm:text-sm">Total</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {filteredOrders
+                          .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+                          .map((order) => (
+                            <TableRow key={order.id} data-testid={`row-order-${order.id}`}>
+                              <TableCell className="text-xs">
+                                {format(new Date(order.createdAt), "HH:mm")}
+                              </TableCell>
+                              <TableCell className="font-medium truncate max-w-[80px] sm:max-w-[120px] text-xs sm:text-sm">
+                                {order.customerName || "Walk-in"}
+                              </TableCell>
+                              <TableCell className="text-right font-mono text-xs sm:text-sm">
+                                {formatCurrency(order.total)}
+                              </TableCell>
+                            </TableRow>
+                          ))}
+                      </TableBody>
+                    </Table>
+                  </div>
                 ) : (
                   <div className="flex h-full items-center justify-center text-muted-foreground italic py-8">
                     No paid orders found

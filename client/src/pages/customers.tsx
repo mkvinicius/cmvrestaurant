@@ -80,20 +80,20 @@ export default function CustomersPage() {
 
   return (
     <Layout>
-      <div className="p-6 h-full flex flex-col gap-6">
-        <div className="flex justify-between items-center">
+      <div className="p-3 md:p-6 h-full flex flex-col gap-4 md:gap-6">
+        <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3">
           <div>
-            <h1 className="text-3xl font-bold tracking-tight">Customers</h1>
-            <p className="text-muted-foreground">Manage your customer database and loyalty programs.</p>
+            <h1 className="text-xl sm:text-2xl md:text-3xl font-bold tracking-tight">Customers</h1>
+            <p className="text-xs sm:text-sm text-muted-foreground">Manage your customer database and loyalty programs.</p>
           </div>
           <Dialog open={isAddOpen} onOpenChange={setIsAddOpen}>
             <DialogTrigger asChild>
-              <Button data-testid="button-add-customer" className="gap-2">
+              <Button data-testid="button-add-customer" className="gap-2 w-full sm:w-auto">
                 <Plus className="w-4 h-4" />
                 Add Customer
               </Button>
             </DialogTrigger>
-            <DialogContent>
+            <DialogContent className="max-w-[95vw] sm:max-w-md">
               <DialogHeader>
                 <DialogTitle>Add New Customer</DialogTitle>
               </DialogHeader>
@@ -127,7 +127,7 @@ export default function CustomersPage() {
               <Loader2 className="w-8 h-8 animate-spin text-primary" />
             </div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 md:gap-4">
               {customers?.map((customer) => (
                 <Card key={customer.id} data-testid={`card-customer-${customer.id}`}>
                   <CardHeader className="flex flex-row items-start justify-between space-y-0 pb-2">
@@ -147,7 +147,7 @@ export default function CustomersPage() {
                       <Edit2 className="w-3.5 h-3.5" />
                     </Button>
                   </CardHeader>
-                  <CardContent className="space-y-4">
+                  <CardContent className="p-3 md:p-4 pt-0 space-y-3 md:space-y-4">
                     <div className="space-y-1">
                       {customer.phone && (
                         <div className="flex items-center gap-2 text-xs text-muted-foreground">
@@ -171,11 +171,11 @@ export default function CustomersPage() {
                         </Badge>
                       </div>
                       <div 
-                        className="w-12 h-12 bg-muted rounded border-2 border-dashed flex items-center justify-center"
+                        className="w-10 h-10 md:w-12 md:h-12 bg-muted rounded border-2 border-dashed flex items-center justify-center"
                         title={`Customer ID: ${customer.id}`}
                         data-testid={`placeholder-qr-${customer.id}`}
                       >
-                        <QrCode className="w-6 h-6 text-muted-foreground/50" />
+                        <QrCode className="w-5 h-5 md:w-6 md:h-6 text-muted-foreground/50" />
                       </div>
                     </div>
                   </CardContent>
@@ -187,7 +187,7 @@ export default function CustomersPage() {
 
         {/* Edit Dialog */}
         <Dialog open={!!editingCustomer} onOpenChange={(open) => !open && setEditingCustomer(null)}>
-          <DialogContent>
+          <DialogContent className="max-w-[95vw] sm:max-w-md">
             <DialogHeader>
               <DialogTitle>Edit Customer</DialogTitle>
             </DialogHeader>
