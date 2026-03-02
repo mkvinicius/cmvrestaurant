@@ -100,7 +100,11 @@ export const customers = pgTable("customers", {
   cpf: text("cpf").unique(),
   phone: text("phone").unique(),
   email: text("email"),
+  password: text("password"),
   qrCode: text("qr_code").unique(),
+  idDocumentUrl: text("id_document_url"),
+  proofOfResidenceUrl: text("proof_of_residence_url"),
+  hasCompletedProfile: boolean("has_completed_profile").notNull().default(false),
   active: boolean("active").notNull().default(true),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
@@ -150,6 +154,15 @@ export const registrationTokens = pgTable("registration_tokens", {
   used: boolean("used").notNull().default(false),
   usedBy: varchar("used_by"),
   createdBy: varchar("created_by").notNull(),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const pushSubscriptions = pgTable("push_subscriptions", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  customerId: varchar("customer_id"),
+  endpoint: text("endpoint").notNull(),
+  p256dh: text("p256dh").notNull(),
+  auth: text("auth").notNull(),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
@@ -212,6 +225,9 @@ export const insertCustomerSchema = createInsertSchema(customers).pick({
   cpf: true,
   phone: true,
   email: true,
+  password: true,
+  idDocumentUrl: true,
+  proofOfResidenceUrl: true,
 });
 
 export const insertCategorySchema = createInsertSchema(categories).pick({

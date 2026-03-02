@@ -1,0 +1,45 @@
+# Project Evolution: From Advanced Prototype to Production-Ready RestaurantOS
+
+## 1. Core Objective: Implement Critical Business Logic and Separate Client Portal
+
+Your main mission is to evolve the existing application by implementing the missing business logic and, most importantly, creating a completely separate **Customer Portal PWA**. You must build upon the existing UI and backend structure.
+
+## 2. Phase 1: Create the Separate Customer Portal (PWA)
+
+This is the highest priority. You must create a new, separate frontend application for the customer.
+
+1.  **New Frontend Application**: Create a new React application that will serve as the Customer Portal PWA. It should have its own `index.html` and be served on a distinct route (e.g., `/app`).
+2.  **Customer Login**: The root of this new PWA should be a login screen for customers. It must be different from the admin/staff login.
+3.  **Customer Registration**: Implement the public customer registration page with the following fields:
+    -   **Required**: Name, Phone, CPF.
+    -   **Optional File Uploads**: Add fields for uploading a photo of an ID document and a proof of residence.
+    -   **Backend Validation**: When the form is submitted, the backend API must check if the CPF or Phone already exist in the `customers` table to prevent duplicates.
+4.  **Bonus Logic**: If a customer uploads both optional documents, update a `has_completed_profile` boolean field for that customer in the database. This will be used for the bonus.
+5.  **Customer Dashboard**: After login, the customer should see a simple dashboard with:
+    -   A prominent **QR Code** containing their unique customer ID.
+    -   Their **consumption history** (a list of past orders).
+    -   A section for **recurring payments**.
+
+## 3. Phase 2: Implement Backend Logic and Integrations
+
+1.  **Stripe Integration**: Integrate the Stripe API for recurring payments in the Customer Portal. Create the necessary backend endpoints to handle webhook events and manage subscriptions.
+2.  **Instagram API + Push Notifications**: 
+    -   Create a backend service to listen for new posts on a specific Instagram account (you can use a mock for now).
+    -   Implement a Push Notification system (using a service like OneSignal or Firebase Cloud Messaging) for the Customer PWA. 
+    -   When a new post is detected on Instagram, trigger a push notification to all registered customers: "Cardápio postado! Confira o cardápio de hoje."
+3.  **AI Features**:
+    -   **Menu Suggestions**: In the Kitchen module, create a button "Get AI Suggestions". When clicked, it should call a backend endpoint that uses an LLM to suggest dishes based on available ingredients in the inventory.
+    -   **CMV Analysis**: In the Inventory module's reports, create a section for "AI CMV Analysis" that provides insights on product costs vs. sales.
+
+## 4. Phase 3: Enhance POS and Inventory Modules
+
+1.  **Cashier Terminal (`cashier.tsx`)**:
+    -   **Change Calculation**: Implement the change calculation logic for cash payments.
+    -   **Keyboard Shortcuts**: Add the specified keyboard shortcuts (F2, F3, F4).
+    -   **Receipt Printing**: Simulate receipt printing by opening a new, clean browser tab with the order summary.
+2.  **Inventory Module (`inventory`)**:
+    -   **Barcode Scanner**: Implement a feature that uses the device's camera (e.g., via the `react-qr-reader` library) to scan barcodes and automatically fill the product code field.
+
+## Final Action
+
+Implement these phases sequentially, starting with the critical separation of the Customer Portal. Evolve the application to be a feature-complete, production-ready system based on the user's specific business rules.

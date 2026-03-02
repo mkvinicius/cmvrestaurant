@@ -33,25 +33,28 @@ client/src/
   pages/
     login.tsx          - Login page
     dashboard.tsx      - Terminal selection + module navigation
-    cashier.tsx        - POS cashier (order queue, payment with change calc, receipt)
+    cashier.tsx        - POS cashier (order queue, payment with change calc, receipt printing)
     scale.tsx          - Scale terminal (weight input, keyboard-only, beverage shortcuts)
-    inventory.tsx      - Product CRUD, stock movements, activity logs
-    kitchen.tsx        - Dish management + daily menu planner
+    inventory.tsx      - Product CRUD, stock movements, activity logs, barcode scanner, AI CMV analysis
+    kitchen.tsx        - Dish management + daily menu planner + AI suggestions
     customers.tsx      - Customer registration + management
     closing.tsx        - Daily sales summary by payment method
-    admin.tsx          - Admin panel (stats, user management, activity logs)
+    admin.tsx          - Admin panel (stats, user management, activity logs, tokens, Instagram mock)
+    portal.tsx         - Public customer self-registration portal
+    customer-app.tsx   - Customer Portal PWA (login, dashboard, QR code, orders, profile, documents)
     not-found.tsx      - 404 page
 ```
 
 ## Database Tables
 
 users, categories, suppliers, products, orders, order_items, payments, customers,
-stock_movements, activity_logs, dishes, daily_menus, sync_events
+stock_movements, activity_logs, dishes, daily_menus, sync_events, registration_tokens, push_subscriptions
 
 ## Key Features
 
 - **Authentication**: Session-based login with Passport.js + bcryptjs, master user (admin/admin123)
-  - All /api/* routes protected (except /api/auth/*)
+  - Staff auth: All /api/* routes protected (except /api/auth/*, /api/portal/*, /api/stripe/webhook)
+  - Customer auth: Separate session via `req.session.customerId` for portal routes
   - Role-based: admin / staff
   - Session stored in PostgreSQL (user_sessions table, auto-created)
   - Cookie secure flag enabled in production
@@ -59,42 +62,43 @@ stock_movements, activity_logs, dishes, daily_menus, sync_events
 - **Module Permissions**: Granular per-user module access control
   - Modules: cashier, scale, inventory, kitchen, customers, closing (defined in ALL_MODULES)
   - `users.allowedModules` TEXT[] column — admin role bypasses checks (has all modules)
-  - Backend: `requireModule(name)` middleware on module-specific API routes (inventory, customers, kitchen, closing, suppliers, categories)
-  - Frontend: `hasModuleAccess(user, module)` helper used in Layout (nav filtering), App.tsx (ProtectedModule route blocking with AccessDenied page), Dashboard (card filtering)
-  - Products/orders/payments routes are NOT module-protected (shared across cashier+scale+inventory)
-  - Admin page: module checkbox grid in create/edit user dialogs, module badges in user table
-- **Admin Panel**: System stats, user CRUD (create/edit/toggle active/set modules), activity logs with search/filter
-  - Admin-only routes: GET/POST /users, PATCH /users/:id, GET /admin/stats, GET /activity-logs
-  - User update validates/whitelists fields (displayName, role, active, password, allowedModules)
-  - Self-deactivation prevention
-- **Offline-first**: Real navigator.onLine detection, sync queue for pending actions
-- **Keyboard-only POS**: Enter to submit, F2/F3/F4 for payment methods, *1/*2 for drinks
-- **Cash change calc**: Cashier calculates troco automatically
-- **Receipt simulation**: Non-fiscal receipt shown after payment
-- **Multi-terminal**: Cashier + Scale stations with station ID tracking
+  - Backend: `requireModule(name)` middleware on module-specific API routes
+  - Frontend: `hasModuleAccess(user, module)` helper in Layout, App.tsx, Dashboard
+- **Admin Panel**: System stats, user CRUD, activity logs, registration tokens, Instagram mock
+  - Instagram tab: simulates Instagram post + sends push notifications to subscribed customers
+- **Customer Portal PWA** (`/app`): Mobile-first app for registered customers
+  - Login via CPF/phone + password
+  - Registration requires contra-senha (token) from admin
+  - Dashboard: QR code display, order history, profile with document uploads, payment plans
+  - File uploads: ID document + proof of residence (multer, /uploads/ directory)
+  - Auto profile completion when both documents uploaded
+- **Customer Portal** (`/portal`): Public self-service registration page
+  - Self-registration requires contra-senha (token)
+  - Token system: 6-char alphanumeric code, single-use, with expiration
+  - Admin generates tokens in Admin > Contra-Senhas tab
+- **AI Features**:
+  - Kitchen: AI-powered menu suggestions based on current inventory (OpenAI GPT-4o-mini)
+  - Inventory: AI CMV analysis with cost optimization insights
+  - Graceful fallback when OPENAI_API_KEY not configured
+- **Push Notifications**: Web Push API (VAPID) for customer notifications
+  - push_subscriptions table stores customer push endpoints
+  - Instagram mock triggers notifications to all subscribed customers
+- **Receipt Printing**: Non-fiscal receipt opens in new browser tab formatted for 80mm thermal printer
+- **Barcode Scanner**: Camera-based barcode scanning in inventory (html5-qrcode)
+  - Products: scan to fill product code field
+  - Movements: scan to auto-select product
 - **Inventory (Professional)**: 5-tab module (Produtos, Categorias, Fornecedores, Movimentacoes, Relatorios)
-  - Products: cost price, supplier link, margin calc, min stock alerts
+  - Products: cost price, supplier link, margin calc, min stock alerts, barcode scanning
   - Categories: CRUD with color badges, product count per category
   - Suppliers: CRUD with CNPJ, phone, email, linked product count
   - Stock Movements: full history with type/product filters
-  - Reports: CMV dashboard (cost vs revenue %), stock valuation, low stock alerts
-- **Kitchen**: Dish management + daily menu builder
+  - Reports: CMV dashboard, stock valuation, low stock alerts, AI analysis
+- **Kitchen**: Dish management + daily menu builder + AI suggestions tab
 - **Customer Management**: Full CRUD with CPF + phone uniqueness, duplicate detection
-  - Customers table: name, cpf (unique), phone (unique), email, qrCode, active
-  - Backend validates and strips non-digits from CPF/phone; blocks duplicates with informative messages
-  - Internal module (requires "customers" module access) + public portal
-- **Customer Portal** (`/portal`): Public self-service page (no login required)
-  - Self-registration requires **contra-senha** (token) generated by admin
-  - Token system: 6-char alphanumeric code, single-use, with expiration time
-  - Admin generates tokens in Admin > Contra-Senhas tab (presets: 15min to 7 days)
-  - Lookup: search by celular or CPF to check existing registration (no token needed)
-  - Duplicate detection: blocks if phone or CPF already exists
-  - Masked PII in lookup responses (phone/cpf partially hidden)
-  - Mobile-first design, formatted CPF (000.000.000-00) and phone ((00) 00000-0000) masks
-  - Public API: POST /api/portal/register (requires token), POST /api/portal/lookup
-  - Admin API: GET/POST/DELETE /api/registration-tokens (requireAdmin)
 - **Daily Closing**: Sales summary grouped by payment method
-- **Seed**: Initial data (admin user + 5 products) created automatically on first startup
+- **Offline-first**: Real navigator.onLine detection, sync queue for pending actions
+- **Keyboard-only POS**: Enter to submit, F2/F3/F4 for payment methods
+- **Multi-terminal**: Cashier + Scale stations with station ID tracking
 
 ## Commands
 
@@ -105,22 +109,25 @@ stock_movements, activity_logs, dishes, daily_menus, sync_events
 ## API Endpoints
 
 All prefixed with `/api/`:
-- Auth: POST /auth/login, POST /auth/logout, GET /auth/me (public routes)
+- Auth: POST /auth/login, POST /auth/logout, GET /auth/me
 - Users (admin only): GET/POST /users, PATCH /users/:id
-- Admin Stats: GET /admin/stats (admin only)
-- Activity Logs: GET /activity-logs (admin only)
+- Admin Stats: GET /admin/stats
+- Admin Instagram: POST /admin/instagram/simulate
+- Activity Logs: GET /activity-logs
 - Products: GET/POST /products, PATCH/DELETE /products/:id
 - Orders: GET /orders, GET /orders/active, POST /orders, PATCH /orders/:id
 - Order Items: POST /orders/:id/items, GET /orders/:id/items
 - Payments: POST /payments, GET /payments/daily-summary?date=YYYY-MM-DD
 - Customers: GET/POST /customers, PATCH /customers/:id
-- Portal (public, no auth): POST /portal/register, POST /portal/lookup
+- Portal: POST /portal/register, POST /portal/login, POST /portal/logout, GET /portal/me, GET /portal/orders, POST /portal/upload, POST /portal/push/subscribe, GET /portal/vapid-key
+- Registration Tokens: GET/POST/DELETE /registration-tokens
 - Dishes: GET/POST /dishes, PATCH/DELETE /dishes/:id
 - Daily Menus: GET /daily-menus, POST /daily-menus, PATCH /daily-menus/:id
 - Stock: GET/POST /stock-movements
 - Categories: GET/POST /categories, PATCH/DELETE /categories/:id
 - Suppliers: GET/POST /suppliers, PATCH /suppliers/:id
 - Inventory Reports: GET /inventory/reports?startDate=&endDate=
+- AI: POST /kitchen/ai-suggestions, POST /inventory/ai-analysis
 
 ## Design
 
@@ -128,10 +135,8 @@ All prefixed with `/api/`:
 - Color tokens for order statuses (Open=gray, Ready=blue, Pending=yellow, Paid=green, Cancelled=red)
 - Brazilian locale: R$ currency, comma decimal support
 - **Fully responsive**: Mobile (< 640px), Tablet (640-1024px), Desktop (> 1024px)
-  - Layout: hamburger menu on mobile (< lg), horizontal nav on desktop
-  - Cashier: master/detail pattern — order list on mobile, detail shows with back button
-  - Scale: side panel hidden on mobile, collapsible history card
-  - Inventory: card layout on mobile, table on desktop
-  - All dialogs: max-w-[95vw] on mobile
-  - Dashboard: cards stack vertically on mobile
 - UI language: Portuguese (PT-BR)
+
+## Packages
+
+express, passport, passport-local, bcryptjs, express-session, connect-pg-simple, drizzle-orm, pg, zod, drizzle-zod, multer, qrcode, html5-qrcode, web-push, openai

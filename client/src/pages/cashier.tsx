@@ -108,6 +108,89 @@ export default function Cashier() {
     processPaymentFinal('PIX');
   };
 
+  const handlePrintReceipt = () => {
+    if (!selectedOrder || !lastPayment) return;
+    const order = selectedOrder;
+    const payment = lastPayment;
+    const now = format(new Date(), 'dd/MM/yyyy HH:mm');
+    const methodLabel = payment.method === 'CASH' ? 'Dinheiro' : payment.method === 'CREDIT' ? 'Cartão' : 'PIX';
+
+    const itemsRows = (order.items || []).map(item =>
+      `<tr>
+        <td style="text-align:left;padding:2px 0;">${item.name}</td>
+        <td style="text-align:center;padding:2px 0;">${parseFloat(item.quantity).toFixed(3)}</td>
+        <td style="text-align:right;padding:2px 0;">${parseFloat(item.unitPrice).toFixed(2)}</td>
+        <td style="text-align:right;padding:2px 0;">${parseFloat(item.subtotal).toFixed(2)}</td>
+      </tr>`
+    ).join('');
+
+    const receivedLine = payment.received
+      ? `<tr><td>Recebido:</td><td style="text-align:right;">R$ ${parseFloat(payment.received).toFixed(2)}</td></tr>`
+      : '';
+    const changeLine = payment.change && parseFloat(payment.change) > 0
+      ? `<tr style="font-weight:bold;"><td>TROCO:</td><td style="text-align:right;">R$ ${parseFloat(payment.change).toFixed(2)}</td></tr>`
+      : '';
+
+    const html = `<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Cupom - #${order.id.slice(0, 8)}</title>
+<style>
+  @page { margin: 0; size: 80mm auto; }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: 'Courier New', monospace; font-size: 12px; width: 80mm; margin: 0 auto; padding: 4mm; color: #000; }
+  .center { text-align: center; }
+  .title { font-size: 16px; font-weight: bold; margin-bottom: 2px; }
+  .subtitle { font-size: 10px; margin-bottom: 8px; }
+  .divider { border-top: 1px dashed #000; margin: 6px 0; }
+  .info-table { width: 100%; font-size: 11px; }
+  .info-table td { padding: 1px 0; }
+  .info-table td:last-child { text-align: right; }
+  .items-table { width: 100%; font-size: 10px; border-collapse: collapse; }
+  .items-table th { text-align: left; padding: 2px 0; border-bottom: 1px solid #000; font-size: 10px; }
+  .items-table th:nth-child(2) { text-align: center; }
+  .items-table th:nth-child(3), .items-table th:nth-child(4) { text-align: right; }
+  .total-line { font-size: 14px; font-weight: bold; }
+  .footer { font-size: 10px; margin-top: 8px; }
+</style>
+</head>
+<body>
+  <div class="center">
+    <div class="title">RestaurantOS</div>
+    <div class="subtitle">CUPOM NÃO FISCAL</div>
+  </div>
+  <div class="divider"></div>
+  <table class="info-table">
+    <tr><td>Cliente:</td><td>${order.customerName || 'Consumidor'}</td></tr>
+    <tr><td>Pedido:</td><td>#${order.id.slice(0, 8)}</td></tr>
+    <tr><td>Data:</td><td>${now}</td></tr>
+  </table>
+  <div class="divider"></div>
+  <table class="items-table">
+    <thead><tr><th>Item</th><th>Qtd</th><th>Unit</th><th>Sub</th></tr></thead>
+    <tbody>${itemsRows}</tbody>
+  </table>
+  <div class="divider"></div>
+  <table class="info-table">
+    <tr class="total-line"><td>TOTAL:</td><td style="text-align:right;">R$ ${parseFloat(payment.amount).toFixed(2)}</td></tr>
+    <tr><td>Forma:</td><td style="text-align:right;">${methodLabel}</td></tr>
+    ${receivedLine}
+    ${changeLine}
+  </table>
+  <div class="divider"></div>
+  <div class="center footer">Obrigado pela visita!</div>
+  <script>window.onload = function() { window.print(); };</script>
+</body>
+</html>`;
+
+    const printWindow = window.open('', '_blank');
+    if (printWindow) {
+      printWindow.document.write(html);
+      printWindow.document.close();
+    }
+  };
+
   const handleCloseReceipt = () => {
     setPaymentModalOpen(false);
     setSelectedOrderId(null);
@@ -488,10 +571,16 @@ export default function Cashier() {
                     Obrigado pela visita!
                   </div>
                 </div>
-                <Button className="w-full h-11 md:h-12" onClick={handleCloseReceipt} data-testid="button-close-receipt">
-                  <Printer className="w-4 h-4 mr-2" />
-                  Fechar (Enter)
-                </Button>
+                <div className="grid grid-cols-2 gap-3">
+                  <Button variant="outline" className="h-11 md:h-12" onClick={handlePrintReceipt} data-testid="button-print-receipt">
+                    <Printer className="w-4 h-4 mr-2" />
+                    Imprimir Cupom
+                  </Button>
+                  <Button className="h-11 md:h-12" onClick={handleCloseReceipt} data-testid="button-close-receipt">
+                    <Receipt className="w-4 h-4 mr-2" />
+                    Fechar (Enter)
+                  </Button>
+                </div>
               </div>
             )}
           </div>

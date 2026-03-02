@@ -4,7 +4,7 @@ import session from "express-session";
 import connectPgSimple from "connect-pg-simple";
 import pg from "pg";
 import bcrypt from "bcryptjs";
-import type { Express, RequestHandler } from "express";
+import type { Express, RequestHandler, Request } from "express";
 import { storage } from "./storage";
 import type { User } from "@shared/schema";
 
@@ -14,10 +14,17 @@ declare global {
       id: string;
       username: string;
       displayName: string;
-      role: "admin" | "staff";
+      role: "admin" | "staff" | "customer";
       allowedModules: string[];
       active: boolean;
+      customerId?: string;
     }
+  }
+}
+
+declare module "express-session" {
+  interface SessionData {
+    customerId?: string;
   }
 }
 
@@ -129,6 +136,13 @@ export function setupAuth(app: Express): void {
 export const requireAuth: RequestHandler = (req, res, next) => {
   if (!req.isAuthenticated()) {
     return res.status(401).json({ message: "Autenticação necessária" });
+  }
+  next();
+};
+
+export const requireCustomerAuth: RequestHandler = (req, res, next) => {
+  if (!req.session?.customerId) {
+    return res.status(401).json({ message: "Login de cliente necessario" });
   }
   next();
 };

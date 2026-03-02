@@ -1,24 +1,54 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { requireAuth, requireAdmin, requireModule } from "./auth";
+import { requireAuth, requireAdmin, requireModule, requireCustomerAuth } from "./auth";
 import { db } from "./db";
 import { sql, gte, eq } from "drizzle-orm";
+import multer from "multer";
+import path from "path";
+import fs from "fs";
 import {
   insertProductSchema, insertOrderSchema, insertOrderItemSchema,
   insertPaymentSchema, insertCustomerSchema, insertCategorySchema,
   insertStockMovementSchema, insertDishSchema, insertDailyMenuSchema,
   insertUserSchema, insertSupplierSchema,
-  users, products, orders, payments, customers,
+  users, products, orders, payments, customers, pushSubscriptions,
 } from "@shared/schema";
+
+const uploadsDir = path.resolve("uploads");
+if (!fs.existsSync(uploadsDir)) fs.mkdirSync(uploadsDir, { recursive: true });
+const upload = multer({
+  storage: multer.diskStorage({
+    destination: uploadsDir,
+    filename: (_req, file, cb) => cb(null, `${Date.now()}-${file.originalname.replace(/\s/g, "_")}`),
+  }),
+  limits: { fileSize: 5 * 1024 * 1024 },
+  fileFilter: (_req, file, cb) => {
+    const allowed = /jpeg|jpg|png|pdf|webp/;
+    cb(null, allowed.test(path.extname(file.originalname).toLowerCase()));
+  },
+});
 
 export async function registerRoutes(
   httpServer: Server,
   app: Express
 ): Promise<Server> {
 
+  app.get("/uploads/:filename", (req, res) => {
+    const customerId = req.session?.customerId;
+    const userId = req.session?.passport?.user;
+    if (!customerId && !userId) {
+      return res.status(401).json({ message: "Nao autorizado" });
+    }
+    const filePath = path.join(uploadsDir, path.basename(req.params.filename));
+    if (!fs.existsSync(filePath)) {
+      return res.status(404).json({ message: "Arquivo nao encontrado" });
+    }
+    res.sendFile(filePath);
+  });
+
   app.use("/api", (req, res, next) => {
-    if (req.path.startsWith("/auth/") || req.path.startsWith("/portal/")) {
+    if (req.path.startsWith("/auth/") || req.path.startsWith("/portal/") || req.path.startsWith("/stripe/webhook")) {
       return next();
     }
     requireAuth(req, res, next);
@@ -67,9 +97,114 @@ export async function registerRoutes(
       if (existing) return res.status(409).json({ message: "CPF ja cadastrado", alreadyRegistered: true, customerName: existing.name });
     }
 
-    const customer = await storage.createCustomer({ name: name.trim(), phone: cleanPhone, cpf: cleanCpf, email: email?.trim() || null });
+    const { password: rawPassword } = req.body;
+    if (!rawPassword || typeof rawPassword !== "string" || rawPassword.length < 4) {
+      return res.status(400).json({ message: "Senha e obrigatoria (minimo 4 caracteres)" });
+    }
+    const bcrypt = await import("bcryptjs");
+    const hashedPassword = await bcrypt.hash(rawPassword, 10);
+
+    const customer = await storage.createCustomer({
+      name: name.trim(), phone: cleanPhone, cpf: cleanCpf,
+      email: email?.trim() || null, password: hashedPassword,
+    });
     await storage.markTokenUsed(regToken.id, customer.id);
+
+    req.session.customerId = customer.id;
     res.status(201).json({ message: "Cadastro realizado com sucesso!", customer: { name: customer.name, id: customer.id } });
+  });
+
+  app.post("/api/portal/login", async (req, res) => {
+    const { cpf, phone, password } = req.body;
+    const cleanPhone = phone?.replace(/\D/g, "") || null;
+    const cleanCpf = cpf?.replace(/\D/g, "") || null;
+
+    if (!password) return res.status(400).json({ message: "Senha e obrigatoria" });
+    if (!cleanPhone && !cleanCpf) return res.status(400).json({ message: "Informe celular ou CPF" });
+
+    let customer = null;
+    if (cleanCpf) customer = await storage.getCustomerByCpf(cleanCpf);
+    if (!customer && cleanPhone) customer = await storage.getCustomerByPhone(cleanPhone);
+
+    if (!customer) return res.status(404).json({ message: "Cadastro nao encontrado" });
+    if (!customer.password) return res.status(400).json({ message: "Conta sem senha. Registre-se novamente." });
+    if (!customer.active) return res.status(403).json({ message: "Conta desativada" });
+
+    const bcrypt = await import("bcryptjs");
+    const valid = await bcrypt.compare(password, customer.password);
+    if (!valid) return res.status(401).json({ message: "Senha incorreta" });
+
+    req.session.customerId = customer.id;
+    const { password: _, ...safe } = customer;
+    res.json(safe);
+  });
+
+  app.post("/api/portal/logout", (req, res) => {
+    req.session.customerId = undefined;
+    res.json({ message: "Logout realizado" });
+  });
+
+  app.get("/api/portal/me", requireCustomerAuth, async (req, res) => {
+    const customer = await storage.getCustomer(req.session.customerId!);
+    if (!customer) return res.status(404).json({ message: "Cliente nao encontrado" });
+    const { password: _, ...safe } = customer;
+    res.json(safe);
+  });
+
+  app.get("/api/portal/orders", requireCustomerAuth, async (req, res) => {
+    const customerOrders = await storage.getOrdersByCustomer(req.session.customerId!);
+    const ordersWithItems = await Promise.all(
+      customerOrders.map(async o => {
+        const items = await storage.getOrderItems(o.id);
+        return { ...o, items };
+      })
+    );
+    res.json(ordersWithItems);
+  });
+
+  app.post("/api/portal/upload", requireCustomerAuth, upload.fields([
+    { name: "idDocument", maxCount: 1 },
+    { name: "proofOfResidence", maxCount: 1 },
+  ]), async (req, res) => {
+    const files = req.files as { [fieldname: string]: Express.Multer.File[] };
+    const customerId = req.session.customerId!;
+    const updateData: any = {};
+
+    if (files?.idDocument?.[0]) {
+      updateData.idDocumentUrl = `/uploads/${files.idDocument[0].filename}`;
+    }
+    if (files?.proofOfResidence?.[0]) {
+      updateData.proofOfResidenceUrl = `/uploads/${files.proofOfResidence[0].filename}`;
+    }
+
+    if (Object.keys(updateData).length === 0) {
+      return res.status(400).json({ message: "Nenhum arquivo enviado" });
+    }
+
+    const customer = await storage.getCustomer(customerId);
+    const idDocUrl = updateData.idDocumentUrl || customer?.idDocumentUrl;
+    const proofUrl = updateData.proofOfResidenceUrl || customer?.proofOfResidenceUrl;
+    if (idDocUrl && proofUrl) {
+      updateData.hasCompletedProfile = true;
+    }
+
+    const updated = await storage.updateCustomer(customerId, updateData);
+    const { password: _, ...safe } = updated!;
+    res.json(safe);
+  });
+
+  app.post("/api/portal/push/subscribe", requireCustomerAuth, async (req, res) => {
+    const { endpoint, keys } = req.body;
+    if (!endpoint || !keys?.p256dh || !keys?.auth) {
+      return res.status(400).json({ message: "Dados de inscricao invalidos" });
+    }
+    await db.insert(pushSubscriptions).values({
+      customerId: req.session.customerId!,
+      endpoint,
+      p256dh: keys.p256dh,
+      auth: keys.auth,
+    });
+    res.json({ message: "Inscricao realizada" });
   });
 
   app.post("/api/portal/lookup", async (req, res) => {
@@ -539,6 +674,126 @@ export async function registerRoutes(
       todayRevenue: todayRevenue.total,
       customers: customerCount.count,
     });
+  });
+
+  app.post("/api/kitchen/ai-suggestions", requireModule("kitchen"), async (_req, res) => {
+    try {
+      const allProducts = await storage.getProducts();
+      const availableIngredients = allProducts
+        .filter(p => p.active && parseFloat(p.stockQty as string) > 0)
+        .map(p => `${p.name} (${parseFloat(p.stockQty as string).toFixed(1)} ${p.unit})`)
+        .join(", ");
+
+      if (!availableIngredients) {
+        return res.json({ suggestions: "Nenhum ingrediente em estoque para sugerir pratos." });
+      }
+
+      const OpenAI = (await import("openai")).default;
+      const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY || "" });
+
+      if (!process.env.OPENAI_API_KEY) {
+        return res.json({
+          suggestions: `Com base nos ingredientes disponiveis (${availableIngredients}), sugerimos:\n\n` +
+            `1. **Prato do Dia**: Combinacao com os itens em maior quantidade no estoque\n` +
+            `2. **Salada Especial**: Utilizando verduras e legumes disponiveis\n` +
+            `3. **Sobremesa**: Aproveitando frutas em estoque\n\n` +
+            `_Configure a chave OPENAI_API_KEY para sugestoes personalizadas por IA._`
+        });
+      }
+
+      const completion = await openai.chat.completions.create({
+        model: "gpt-4o-mini",
+        messages: [
+          { role: "system", content: "Voce e um chef consultor de restaurante brasileiro self-service (buffet por quilo). Responda em portugues do Brasil." },
+          { role: "user", content: `Sugira 3-5 pratos para o cardapio de hoje baseado nos ingredientes disponiveis: ${availableIngredients}. Para cada prato, inclua nome, descricao curta e ingredientes usados.` },
+        ],
+        max_tokens: 500,
+      });
+
+      res.json({ suggestions: completion.choices[0]?.message?.content || "Sem sugestoes" });
+    } catch (err: any) {
+      res.json({ suggestions: `Erro ao gerar sugestoes: ${err.message}. Verifique a configuracao da API.` });
+    }
+  });
+
+  app.post("/api/inventory/ai-analysis", requireModule("inventory"), async (req, res) => {
+    try {
+      const today = new Date().toISOString().split("T")[0];
+      const thirtyDaysAgo = new Date(Date.now() - 30 * 86400000).toISOString().split("T")[0];
+      const report = await storage.getInventoryReport(thirtyDaysAgo, today);
+
+      const dataContext = `CMV: ${report.cmv.cmvPercent}% (Custo: R$${report.cmv.totalCost}, Receita: R$${report.cmv.totalRevenue}). ` +
+        `Produtos com estoque baixo: ${report.lowStock.map(l => `${l.productName} (${l.stockQty}/${l.minStock})`).join(", ") || "nenhum"}. ` +
+        `Posicao de estoque: ${report.stockPosition.slice(0, 10).map(s => `${s.productName}: ${s.stockQty} ${s.unit} (R$${s.totalValue})`).join(", ")}.`;
+
+      if (!process.env.OPENAI_API_KEY) {
+        const cmvPct = parseFloat(report.cmv.cmvPercent);
+        let analysis = `**Analise do CMV - Ultimos 30 dias**\n\n`;
+        analysis += `CMV atual: ${report.cmv.cmvPercent}% `;
+        analysis += cmvPct > 35 ? `(ALTO - ideal abaixo de 35%)\n` : cmvPct > 25 ? `(MODERADO)\n` : `(BOM)\n`;
+        analysis += `Custo total de mercadorias: R$ ${report.cmv.totalCost}\n`;
+        analysis += `Receita no periodo: R$ ${report.cmv.totalRevenue}\n\n`;
+        if (report.lowStock.length > 0) {
+          analysis += `**Alertas**: ${report.lowStock.length} produtos abaixo do estoque minimo.\n\n`;
+        }
+        analysis += `_Configure OPENAI_API_KEY para analise detalhada por IA._`;
+        return res.json({ analysis });
+      }
+
+      const OpenAI = (await import("openai")).default;
+      const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+
+      const completion = await openai.chat.completions.create({
+        model: "gpt-4o-mini",
+        messages: [
+          { role: "system", content: "Voce e um consultor financeiro de restaurante brasileiro. Analise dados de CMV e inventario. Responda em portugues do Brasil com insights acionaveis." },
+          { role: "user", content: `Analise estes dados de inventario e CMV do restaurante e forneca insights:\n${dataContext}` },
+        ],
+        max_tokens: 600,
+      });
+
+      res.json({ analysis: completion.choices[0]?.message?.content || "Sem analise disponivel" });
+    } catch (err: any) {
+      res.json({ analysis: `Erro na analise: ${err.message}` });
+    }
+  });
+
+  app.post("/api/admin/instagram/simulate", requireAdmin, async (_req, res) => {
+    try {
+      const webpush = await import("web-push");
+      const vapidPublic = process.env.VAPID_PUBLIC_KEY;
+      const vapidPrivate = process.env.VAPID_PRIVATE_KEY;
+
+      if (!vapidPublic || !vapidPrivate) {
+        return res.json({
+          message: "Post simulado! Notificacoes nao enviadas (VAPID keys nao configuradas).",
+          simulated: true,
+          subscriberCount: 0,
+        });
+      }
+
+      webpush.setVapidDetails("mailto:admin@restaurantos.com", vapidPublic, vapidPrivate);
+
+      const subs = await db.select().from(pushSubscriptions);
+      let sent = 0;
+      for (const sub of subs) {
+        try {
+          await webpush.sendNotification(
+            { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },
+            JSON.stringify({ title: "Novo Cardapio!", body: "Cardapio postado! Confira o cardapio de hoje.", icon: "/icon-192.png" })
+          );
+          sent++;
+        } catch { /* subscription expired */ }
+      }
+
+      res.json({ message: `Post simulado! ${sent} notificacoes enviadas.`, simulated: true, subscriberCount: sent });
+    } catch (err: any) {
+      res.json({ message: `Simulacao concluida com erros: ${err.message}`, simulated: true });
+    }
+  });
+
+  app.get("/api/portal/vapid-key", (_req, res) => {
+    res.json({ key: process.env.VAPID_PUBLIC_KEY || "" });
   });
 
   return httpServer;

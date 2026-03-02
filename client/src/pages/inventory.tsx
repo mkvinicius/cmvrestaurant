@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useRef, useEffect, useCallback } from "react";
 import { Layout } from "@/components/layout";
 import { api, type Product, type Category, type Supplier, type StockMovement, type InventoryReport, type UnitType } from "@/lib/api";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -22,10 +22,83 @@ import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import {
   Plus, Edit, Trash2, AlertTriangle, Package, Tags, Truck,
-  ArrowUpDown, BarChart3, TrendingDown, TrendingUp, DollarSign,
+  ArrowUpDown, BarChart3, TrendingDown, TrendingUp, DollarSign, Camera, XCircle,
+  Sparkles, Loader2,
 } from "lucide-react";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
+import { Html5Qrcode } from "html5-qrcode";
+
+function BarcodeScanner({ onDetected, onClose }: { onDetected: (code: string) => void; onClose: () => void }) {
+  const scannerRef = useRef<Html5Qrcode | null>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [starting, setStarting] = useState(true);
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    const readerId = "barcode-reader-" + Date.now();
+    if (containerRef.current) {
+      containerRef.current.id = readerId;
+    }
+
+    const scanner = new Html5Qrcode(readerId);
+    scannerRef.current = scanner;
+
+    scanner.start(
+      { facingMode: "environment" },
+      { fps: 10, qrbox: { width: 250, height: 150 } },
+      (decodedText) => {
+        onDetected(decodedText);
+        scanner.stop().catch(() => {});
+        onClose();
+      },
+      () => {}
+    ).then(() => {
+      if (mountedRef.current) setStarting(false);
+    }).catch((err: any) => {
+      if (mountedRef.current) {
+        setStarting(false);
+        const msg = String(err);
+        if (msg.includes("NotAllowedError") || msg.includes("Permission")) {
+          setError("Permissao da camera negada. Habilite o acesso a camera nas configuracoes do navegador.");
+        } else if (msg.includes("NotFoundError") || msg.includes("no camera")) {
+          setError("Nenhuma camera encontrada neste dispositivo.");
+        } else {
+          setError("Erro ao acessar a camera: " + msg);
+        }
+      }
+    });
+
+    return () => {
+      mountedRef.current = false;
+      scanner.stop().catch(() => {});
+    };
+  }, []);
+
+  return (
+    <div className="space-y-3">
+      <div className="flex justify-between items-center">
+        <p className="text-sm font-medium">Escaneando codigo de barras...</p>
+        <Button variant="ghost" size="sm" onClick={onClose} data-testid="button-close-scanner">
+          <XCircle className="w-4 h-4 mr-1" /> Fechar
+        </Button>
+      </div>
+      {error ? (
+        <div className="bg-red-50 border border-red-200 rounded-lg p-4 text-sm text-red-700" data-testid="text-scanner-error">
+          {error}
+        </div>
+      ) : (
+        <>
+          {starting && <p className="text-xs text-muted-foreground text-center">Iniciando camera...</p>}
+          <div ref={containerRef} className="w-full rounded-lg overflow-hidden" data-testid="barcode-scanner-view" />
+          <p className="text-xs text-muted-foreground text-center">Aponte a camera para o codigo de barras do produto</p>
+        </>
+      )}
+    </div>
+  );
+}
 
 const categoryLabels: Record<string, string> = {
   BUFFET: "Buffet", DRINK: "Bebida", DESSERT: "Sobremesa", OTHER: "Outros",
@@ -48,6 +121,9 @@ function ProductsTab({ products, categories, suppliers }: { products: Product[];
   const [isMovOpen, setIsMovOpen] = useState(false);
   const [selectedProdId, setSelectedProdId] = useState("");
   const [search, setSearch] = useState("");
+  const [showAddScanner, setShowAddScanner] = useState(false);
+  const [scannedCode, setScannedCode] = useState("");
+  const [showMovScanner, setShowMovScanner] = useState(false);
 
   const invalidate = () => {
     queryClient.invalidateQueries({ queryKey: ["/api/products"] });
@@ -252,12 +328,24 @@ function ProductsTab({ products, categories, suppliers }: { products: Product[];
         {filtered.length === 0 && <p className="text-center py-8 text-sm text-muted-foreground">Nenhum produto encontrado.</p>}
       </div>
 
-      <Dialog open={isAddOpen} onOpenChange={setIsAddOpen}>
+      <Dialog open={isAddOpen} onOpenChange={(open) => { setIsAddOpen(open); if (!open) { setShowAddScanner(false); setScannedCode(""); } }}>
         <DialogContent className="max-w-[95vw] sm:max-w-lg">
           <DialogHeader><DialogTitle>Novo Produto</DialogTitle></DialogHeader>
           <form onSubmit={handleAdd} className="space-y-4">
+            {showAddScanner ? (
+              <BarcodeScanner
+                onDetected={(code) => { setScannedCode(code); setShowAddScanner(false); toast({ title: "Codigo detectado: " + code }); }}
+                onClose={() => setShowAddScanner(false)}
+              />
+            ) : (
+              <div className="flex justify-end">
+                <Button type="button" variant="outline" size="sm" onClick={() => setShowAddScanner(true)} data-testid="button-scan-barcode-add">
+                  <Camera className="w-4 h-4 mr-1" /> Escanear Codigo
+                </Button>
+              </div>
+            )}
             <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1"><Label className="text-xs">Codigo</Label><Input name="code" required placeholder="BEB001" data-testid="input-product-code" /></div>
+              <div className="space-y-1"><Label className="text-xs">Codigo</Label><Input name="code" required placeholder="BEB001" defaultValue={scannedCode} key={scannedCode} data-testid="input-product-code" /></div>
               <div className="space-y-1"><Label className="text-xs">Nome</Label><Input name="name" required placeholder="Coca-Cola 350ml" data-testid="input-product-name" /></div>
             </div>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
@@ -352,13 +440,35 @@ function ProductsTab({ products, categories, suppliers }: { products: Product[];
         </DialogContent>
       </Dialog>
 
-      <Dialog open={isMovOpen} onOpenChange={setIsMovOpen}>
+      <Dialog open={isMovOpen} onOpenChange={(open) => { setIsMovOpen(open); if (!open) setShowMovScanner(false); }}>
         <DialogContent className="max-w-[95vw] sm:max-w-md">
           <DialogHeader><DialogTitle>Registrar Movimentacao</DialogTitle></DialogHeader>
           <form onSubmit={handleMov} className="space-y-4">
+            {showMovScanner && (
+              <BarcodeScanner
+                onDetected={(code) => {
+                  const found = products.find(p => p.active && p.code.toLowerCase() === code.toLowerCase());
+                  if (found) {
+                    setSelectedProdId(found.id);
+                    toast({ title: "Produto encontrado: " + found.name });
+                  } else {
+                    toast({ title: "Produto nao encontrado", description: "Codigo: " + code, variant: "destructive" });
+                  }
+                  setShowMovScanner(false);
+                }}
+                onClose={() => setShowMovScanner(false)}
+              />
+            )}
             <div className="space-y-1">
-              <Label className="text-xs">Produto</Label>
-              <Select name="productId" required defaultValue={selectedProdId}>
+              <div className="flex justify-between items-center">
+                <Label className="text-xs">Produto</Label>
+                {!showMovScanner && (
+                  <Button type="button" variant="outline" size="sm" onClick={() => setShowMovScanner(true)} data-testid="button-scan-barcode-movement">
+                    <Camera className="w-3.5 h-3.5 mr-1" /> Escanear
+                  </Button>
+                )}
+              </div>
+              <Select name="productId" required value={selectedProdId} onValueChange={setSelectedProdId}>
                 <SelectTrigger data-testid="select-movement-product"><SelectValue placeholder="Selecione" /></SelectTrigger>
                 <SelectContent>
                   {products.filter(p => p.active).map(p => <SelectItem key={p.id} value={p.id}>{p.name} ({p.code})</SelectItem>)}
@@ -806,6 +916,40 @@ function MovementsTab({ products }: { products: Product[] }) {
   );
 }
 
+function AiAnalysisCard() {
+  const [analysis, setAnalysis] = useState("");
+  const [loading, setLoading] = useState(false);
+
+  const runAnalysis = async () => {
+    setLoading(true);
+    try {
+      const res = await fetch("/api/inventory/ai-analysis", { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" } });
+      const data = await res.json();
+      setAnalysis(data.analysis || "Sem dados");
+    } catch { setAnalysis("Erro ao conectar com o servidor."); }
+    setLoading(false);
+  };
+
+  return (
+    <Card>
+      <CardHeader className="pb-2 flex flex-row items-center justify-between">
+        <CardTitle className="text-sm flex items-center gap-2">
+          <Sparkles className="w-4 h-4 text-purple-500" /> Analise IA do CMV
+        </CardTitle>
+        <Button size="sm" variant="outline" onClick={runAnalysis} disabled={loading} data-testid="button-ai-analysis">
+          {loading ? <Loader2 className="w-3 h-3 animate-spin mr-1" /> : <Sparkles className="w-3 h-3 mr-1" />}
+          {loading ? "Analisando..." : "Analisar"}
+        </Button>
+      </CardHeader>
+      {analysis && (
+        <CardContent>
+          <div className="bg-purple-50 rounded-lg p-4 text-sm whitespace-pre-wrap" data-testid="text-ai-analysis">{analysis}</div>
+        </CardContent>
+      )}
+    </Card>
+  );
+}
+
 function ReportsTab() {
   const today = new Date().toISOString().split("T")[0];
   const thirtyDaysAgo = new Date(Date.now() - 30 * 86400000).toISOString().split("T")[0];
@@ -960,6 +1104,8 @@ function ReportsTab() {
               </div>
             </CardContent>
           </Card>
+
+          <AiAnalysisCard />
         </>
       ) : null}
     </div>

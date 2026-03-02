@@ -20,7 +20,7 @@ import {
   Shield, Users, Activity, BarChart3, Plus, Edit2, UserPlus,
   UserCheck, UserX, Lock, Eye, Package, ShoppingCart,
   DollarSign, TrendingUp, Clock, Search, Loader2, Monitor, Scale, ChefHat,
-  KeyRound, Copy, Trash2, CheckCircle2, XCircle, Timer
+  KeyRound, Copy, Trash2, CheckCircle2, XCircle, Timer, Instagram, Send, Bell
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -86,6 +86,10 @@ export default function AdminPage() {
                 <Activity className="w-4 h-4" />
                 Logs
               </TabsTrigger>
+              <TabsTrigger value="instagram" className="flex-1 sm:flex-none gap-1.5" data-testid="tab-admin-instagram">
+                <Instagram className="w-4 h-4" />
+                <span className="hidden sm:inline">Instagram</span>
+              </TabsTrigger>
             </TabsList>
 
             <TabsContent value="users">
@@ -94,6 +98,10 @@ export default function AdminPage() {
 
             <TabsContent value="tokens">
               <TokensTab />
+            </TabsContent>
+
+            <TabsContent value="instagram">
+              <InstagramTab />
             </TabsContent>
 
             <TabsContent value="logs">
@@ -718,6 +726,75 @@ function TokensTab() {
         )}
       </CardContent>
     </Card>
+  );
+}
+
+function InstagramTab() {
+  const { toast } = useToast();
+  const [posting, setPosting] = useState(false);
+  const [lastResult, setLastResult] = useState<{ message: string; subscriberCount: number } | null>(null);
+
+  const simulatePost = async () => {
+    setPosting(true);
+    try {
+      const res = await fetch("/api/admin/instagram/simulate", { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" } });
+      const data = await res.json();
+      setLastResult(data);
+      toast({ title: "Post Simulado!", description: data.message });
+    } catch (err: any) {
+      toast({ variant: "destructive", title: "Erro", description: err.message });
+    }
+    setPosting(false);
+  };
+
+  return (
+    <div className="space-y-4">
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base flex items-center gap-2">
+            <Instagram className="w-5 h-5 text-pink-500" /> Simulador de Post Instagram
+          </CardTitle>
+          <CardDescription className="text-xs">
+            Simule a publicacao de um post no Instagram e envie notificacoes push para clientes cadastrados.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="bg-gradient-to-r from-pink-50 to-purple-50 rounded-lg p-4 border border-pink-100">
+            <div className="flex items-center gap-3 mb-3">
+              <div className="w-10 h-10 bg-gradient-to-br from-pink-500 to-purple-600 rounded-full flex items-center justify-center">
+                <Instagram className="w-5 h-5 text-white" />
+              </div>
+              <div>
+                <p className="font-bold text-sm">restaurantos_oficial</p>
+                <p className="text-xs text-muted-foreground">Restaurante Self-Service</p>
+              </div>
+            </div>
+            <div className="bg-white rounded-lg p-4 border">
+              <p className="text-sm mb-2">Cardapio do dia esta pronto! Venha conferir nossos pratos especiais de hoje.</p>
+              <p className="text-xs text-blue-500">#cardapiododia #selfservice #buffetporquilo #comidamineira</p>
+            </div>
+          </div>
+
+          <Button onClick={simulatePost} disabled={posting} className="w-full bg-gradient-to-r from-pink-500 to-purple-600 hover:from-pink-600 hover:to-purple-700" data-testid="button-simulate-instagram">
+            {posting ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <Send className="w-4 h-4 mr-2" />}
+            {posting ? "Publicando..." : "Simular Post + Enviar Notificacoes"}
+          </Button>
+
+          {lastResult && (
+            <div className="bg-green-50 rounded-lg p-3 border border-green-100">
+              <div className="flex items-center gap-2 mb-1">
+                <CheckCircle2 className="w-4 h-4 text-green-600" />
+                <span className="font-medium text-sm text-green-700">Resultado</span>
+              </div>
+              <p className="text-sm text-green-600">{lastResult.message}</p>
+              <div className="flex items-center gap-1 mt-2 text-xs text-muted-foreground">
+                <Bell className="w-3 h-3" /> {lastResult.subscriberCount} notificacoes enviadas
+              </div>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+    </div>
   );
 }
 

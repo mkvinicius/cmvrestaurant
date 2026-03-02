@@ -33,6 +33,7 @@ export interface IStorage {
   deleteProduct(id: string): Promise<void>;
 
   getOrders(): Promise<Order[]>;
+  getOrdersByCustomer(customerId: string): Promise<Order[]>;
   getActiveOrders(): Promise<Order[]>;
   getOrder(id: string): Promise<Order | undefined>;
   createOrder(order: InsertOrder): Promise<Order>;
@@ -146,6 +147,13 @@ export class DatabaseStorage implements IStorage {
 
   async getOrders(): Promise<Order[]> {
     return db.select().from(orders).orderBy(desc(orders.createdAt));
+  }
+
+  async getOrdersByCustomer(customerId: string): Promise<Order[]> {
+    return db.select().from(orders)
+      .where(and(eq(orders.customerId, customerId), eq(orders.status, "PAID")))
+      .orderBy(desc(orders.createdAt))
+      .limit(50);
   }
 
   async getActiveOrders(): Promise<Order[]> {

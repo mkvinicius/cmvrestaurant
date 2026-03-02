@@ -16,6 +16,7 @@ import Closing from "@/pages/closing";
 import AdminPage from "@/pages/admin";
 import LoginPage from "@/pages/login";
 import PortalPage from "@/pages/portal";
+import CustomerApp from "@/pages/customer-app";
 import { Layout } from "@/components/layout";
 
 function AccessDenied() {
@@ -77,6 +78,7 @@ function App() {
       <TooltipProvider>
         <Switch>
           <Route path="/portal" component={PortalPage} />
+          <Route path="/app" component={CustomerApp} />
           <Route>
             <AuthProvider>
               <ProtectedRouter />

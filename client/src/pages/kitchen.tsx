@@ -2,7 +2,7 @@ import { useState, useMemo } from "react";
 import { Layout } from "@/components/layout";
 import { api, type Dish, type DailyMenu } from "@/lib/api";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Plus, Edit2, Trash2, Calendar, Utensils, Save, Search } from "lucide-react";
+import { Plus, Edit2, Trash2, Calendar, Utensils, Save, Search, Sparkles, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -12,6 +12,50 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
+
+function AiSuggestionsPanel() {
+  const [suggestions, setSuggestions] = useState("");
+  const [loading, setLoading] = useState(false);
+
+  const generate = async () => {
+    setLoading(true);
+    try {
+      const res = await fetch("/api/kitchen/ai-suggestions", { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" } });
+      const data = await res.json();
+      setSuggestions(data.suggestions || "Sem sugestoes");
+    } catch { setSuggestions("Erro ao conectar com o servidor."); }
+    setLoading(false);
+  };
+
+  return (
+    <Card className="h-full flex flex-col">
+      <CardHeader className="flex flex-row items-center justify-between p-3 md:p-6">
+        <div>
+          <CardTitle className="text-base md:text-lg flex items-center gap-2">
+            <Sparkles className="w-5 h-5 text-purple-500" /> Sugestões de Cardápio
+          </CardTitle>
+          <CardDescription className="text-xs md:text-sm">
+            A IA sugere pratos com base nos ingredientes em estoque.
+          </CardDescription>
+        </div>
+        <Button onClick={generate} disabled={loading} size="sm" data-testid="button-ai-suggestions">
+          {loading ? <Loader2 className="w-4 h-4 animate-spin mr-1" /> : <Sparkles className="w-4 h-4 mr-1" />}
+          {loading ? "Gerando..." : "Gerar Sugestões"}
+        </Button>
+      </CardHeader>
+      <CardContent className="flex-1 overflow-auto p-3 md:p-6 md:pt-0">
+        {suggestions ? (
+          <div className="bg-purple-50 rounded-lg p-4 text-sm whitespace-pre-wrap leading-relaxed" data-testid="text-ai-suggestions">{suggestions}</div>
+        ) : (
+          <div className="flex flex-col items-center justify-center h-full text-center py-12">
+            <Sparkles className="w-10 h-10 text-muted-foreground/20 mb-3" />
+            <p className="text-sm text-muted-foreground">Clique em "Gerar Sugestões" para receber recomendações de pratos com base no estoque atual.</p>
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
 
 export default function Kitchen() {
   const queryClient = useQueryClient();
@@ -159,9 +203,12 @@ export default function Kitchen() {
         </div>
 
         <Tabs defaultValue="dishes" className="flex-1 flex flex-col overflow-hidden">
-          <TabsList className="grid w-full sm:w-[400px] grid-cols-2 mb-3 md:mb-6">
+          <TabsList className="grid w-full sm:w-[500px] grid-cols-3 mb-3 md:mb-6">
             <TabsTrigger value="dishes" className="text-sm md:text-base" data-testid="tab-dishes">Pratos</TabsTrigger>
             <TabsTrigger value="daily-menu" className="text-sm md:text-base" data-testid="tab-daily-menu">Cardápio do Dia</TabsTrigger>
+            <TabsTrigger value="ai" className="text-sm md:text-base" data-testid="tab-ai-suggestions">
+              <Sparkles className="w-3.5 h-3.5 mr-1" /> Sugestões IA
+            </TabsTrigger>
           </TabsList>
 
           <TabsContent value="dishes" className="flex-1 flex flex-col overflow-hidden m-0">
@@ -315,6 +362,10 @@ export default function Kitchen() {
                 </CardContent>
               </Card>
             </div>
+          </TabsContent>
+
+          <TabsContent value="ai" className="flex-1 overflow-auto m-0">
+            <AiSuggestionsPanel />
           </TabsContent>
         </Tabs>
 
