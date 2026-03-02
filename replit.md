@@ -79,6 +79,16 @@ stock_movements, activity_logs, dishes, daily_menus, sync_events
   - Stock Movements: full history with type/product filters
   - Reports: CMV dashboard (cost vs revenue %), stock valuation, low stock alerts
 - **Kitchen**: Dish management + daily menu builder
+- **Customer Management**: Full CRUD with CPF + phone uniqueness, duplicate detection
+  - Customers table: name, cpf (unique), phone (unique), email, qrCode, active
+  - Backend validates and strips non-digits from CPF/phone; blocks duplicates with informative messages
+  - Internal module (requires "customers" module access) + public portal
+- **Customer Portal** (`/portal`): Public self-service page (no login required)
+  - Self-registration: name + celular/CPF + email (optional)
+  - Lookup: search by celular or CPF to check existing registration
+  - Duplicate detection: blocks if phone or CPF already exists, shows who owns it
+  - Mobile-first design, formatted CPF (000.000.000-00) and phone ((00) 00000-0000) masks
+  - Public API: POST /api/portal/register, POST /api/portal/lookup (bypass auth)
 - **Daily Closing**: Sales summary grouped by payment method
 - **Seed**: Initial data (admin user + 5 products) created automatically on first startup
 
@@ -100,6 +110,7 @@ All prefixed with `/api/`:
 - Order Items: POST /orders/:id/items, GET /orders/:id/items
 - Payments: POST /payments, GET /payments/daily-summary?date=YYYY-MM-DD
 - Customers: GET/POST /customers, PATCH /customers/:id
+- Portal (public, no auth): POST /portal/register, POST /portal/lookup
 - Dishes: GET/POST /dishes, PATCH/DELETE /dishes/:id
 - Daily Menus: GET /daily-menus, POST /daily-menus, PATCH /daily-menus/:id
 - Stock: GET/POST /stock-movements

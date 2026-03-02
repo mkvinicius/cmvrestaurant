@@ -97,7 +97,8 @@ export const payments = pgTable("payments", {
 export const customers = pgTable("customers", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   name: text("name").notNull(),
-  phone: text("phone"),
+  cpf: text("cpf").unique(),
+  phone: text("phone").unique(),
   email: text("email"),
   qrCode: text("qr_code").unique(),
   active: boolean("active").notNull().default(true),
@@ -198,6 +199,7 @@ export const insertPaymentSchema = createInsertSchema(payments).pick({
 
 export const insertCustomerSchema = createInsertSchema(customers).pick({
   name: true,
+  cpf: true,
   phone: true,
   email: true,
 });

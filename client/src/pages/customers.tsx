@@ -11,7 +11,37 @@ import { Label } from "@/components/ui/label";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
-import { Plus, User, Phone, Mail, QrCode, Edit2, Loader2 } from "lucide-react";
+import { Plus, User, Phone, Mail, QrCode, Edit2, Loader2, FileText } from "lucide-react";
+
+function formatCpf(value: string): string {
+  const digits = value.replace(/\D/g, "").slice(0, 11);
+  if (digits.length <= 3) return digits;
+  if (digits.length <= 6) return `${digits.slice(0, 3)}.${digits.slice(3)}`;
+  if (digits.length <= 9) return `${digits.slice(0, 3)}.${digits.slice(3, 6)}.${digits.slice(6)}`;
+  return `${digits.slice(0, 3)}.${digits.slice(3, 6)}.${digits.slice(6, 9)}-${digits.slice(9)}`;
+}
+
+function formatPhone(value: string): string {
+  const digits = value.replace(/\D/g, "").slice(0, 11);
+  if (digits.length <= 2) return digits;
+  if (digits.length <= 7) return `(${digits.slice(0, 2)}) ${digits.slice(2)}`;
+  return `(${digits.slice(0, 2)}) ${digits.slice(2, 7)}-${digits.slice(7)}`;
+}
+
+function displayCpf(cpf: string | null): string {
+  if (!cpf) return "";
+  const d = cpf.replace(/\D/g, "");
+  if (d.length === 11) return `${d.slice(0, 3)}.${d.slice(3, 6)}.${d.slice(6, 9)}-${d.slice(9)}`;
+  return cpf;
+}
+
+function displayPhone(phone: string | null): string {
+  if (!phone) return "";
+  const d = phone.replace(/\D/g, "");
+  if (d.length === 11) return `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}`;
+  if (d.length === 10) return `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}`;
+  return phone;
+}
 
 export default function CustomersPage() {
   const { toast } = useToast();
@@ -24,7 +54,7 @@ export default function CustomersPage() {
   });
 
   const createMutation = useMutation({
-    mutationFn: (data: { name: string; phone?: string; email?: string }) => api.createCustomer(data),
+    mutationFn: (data: { name: string; cpf?: string; phone?: string; email?: string }) => api.createCustomer(data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/customers"] });
       setIsAddOpen(false);
@@ -52,6 +82,7 @@ export default function CustomersPage() {
     const formData = new FormData(e.currentTarget);
     createMutation.mutate({
       name: formData.get("name") as string,
+      cpf: (formData.get("cpf") as string) || undefined,
       phone: (formData.get("phone") as string) || undefined,
       email: (formData.get("email") as string) || undefined,
     });
@@ -65,9 +96,10 @@ export default function CustomersPage() {
       id: editingCustomer.id,
       data: {
         name: formData.get("name") as string,
+        cpf: (formData.get("cpf") as string) || undefined,
         phone: (formData.get("phone") as string) || undefined,
         email: (formData.get("email") as string) || undefined,
-      },
+      } as any,
     });
   };
 
@@ -93,10 +125,14 @@ export default function CustomersPage() {
               <form onSubmit={handleAddCustomer} className="space-y-4">
                 <div className="space-y-2">
                   <Label htmlFor="name">Nome *</Label>
-                  <Input id="name" name="name" required data-testid="input-customer-name" placeholder="João Silva" />
+                  <Input id="name" name="name" required data-testid="input-customer-name" placeholder="Joao Silva" />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="phone">Telefone</Label>
+                  <Label htmlFor="cpf">CPF</Label>
+                  <Input id="cpf" name="cpf" data-testid="input-customer-cpf" placeholder="000.000.000-00" />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="phone">Celular</Label>
                   <Input id="phone" name="phone" data-testid="input-customer-phone" placeholder="(11) 99999-0000" />
                 </div>
                 <div className="space-y-2">
@@ -142,10 +178,16 @@ export default function CustomersPage() {
                   </CardHeader>
                   <CardContent className="p-3 md:p-4 pt-0 space-y-3 md:space-y-4">
                     <div className="space-y-1">
+                      {customer.cpf && (
+                        <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                          <FileText className="w-3 h-3" />
+                          <span data-testid={`text-customer-cpf-${customer.id}`}>{displayCpf(customer.cpf)}</span>
+                        </div>
+                      )}
                       {customer.phone && (
                         <div className="flex items-center gap-2 text-xs text-muted-foreground">
                           <Phone className="w-3 h-3" />
-                          <span data-testid={`text-customer-phone-${customer.id}`}>{customer.phone}</span>
+                          <span data-testid={`text-customer-phone-${customer.id}`}>{displayPhone(customer.phone)}</span>
                         </div>
                       )}
                       {customer.email && (
@@ -199,7 +241,16 @@ export default function CustomersPage() {
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="edit-phone">Telefone</Label>
+                  <Label htmlFor="edit-cpf">CPF</Label>
+                  <Input 
+                    id="edit-cpf" 
+                    name="cpf" 
+                    defaultValue={editingCustomer.cpf || ""} 
+                    data-testid="input-edit-customer-cpf" 
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="edit-phone">Celular</Label>
                   <Input 
                     id="edit-phone" 
                     name="phone" 

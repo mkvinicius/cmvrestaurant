@@ -18,10 +18,61 @@ export async function registerRoutes(
 ): Promise<Server> {
 
   app.use("/api", (req, res, next) => {
-    if (req.path.startsWith("/auth/")) {
+    if (req.path.startsWith("/auth/") || req.path.startsWith("/portal/")) {
       return next();
     }
     requireAuth(req, res, next);
+  });
+
+  app.post("/api/portal/register", async (req, res) => {
+    const { name, cpf, phone, email } = req.body;
+    if (!name || typeof name !== "string" || name.trim().length < 2) {
+      return res.status(400).json({ message: "Nome e obrigatorio (minimo 2 caracteres)" });
+    }
+    if (!phone && !cpf) {
+      return res.status(400).json({ message: "Informe pelo menos celular ou CPF" });
+    }
+
+    const cleanPhone = phone?.replace(/\D/g, "") || null;
+    const cleanCpf = cpf?.replace(/\D/g, "") || null;
+
+    if (cleanPhone && (cleanPhone.length < 10 || cleanPhone.length > 11)) {
+      return res.status(400).json({ message: "Celular deve ter 10 ou 11 digitos" });
+    }
+    if (cleanCpf && cleanCpf.length !== 11) {
+      return res.status(400).json({ message: "CPF deve ter 11 digitos" });
+    }
+
+    if (cleanPhone) {
+      const existing = await storage.getCustomerByPhone(cleanPhone);
+      if (existing) return res.status(409).json({ message: "Celular ja cadastrado", alreadyRegistered: true, customerName: existing.name });
+    }
+    if (cleanCpf) {
+      const existing = await storage.getCustomerByCpf(cleanCpf);
+      if (existing) return res.status(409).json({ message: "CPF ja cadastrado", alreadyRegistered: true, customerName: existing.name });
+    }
+
+    const customer = await storage.createCustomer({ name: name.trim(), phone: cleanPhone, cpf: cleanCpf, email: email?.trim() || null });
+    res.status(201).json({ message: "Cadastro realizado com sucesso!", customer: { name: customer.name, id: customer.id } });
+  });
+
+  app.post("/api/portal/lookup", async (req, res) => {
+    const { phone, cpf } = req.body;
+    const cleanPhone = phone?.replace(/\D/g, "") || null;
+    const cleanCpf = cpf?.replace(/\D/g, "") || null;
+
+    if (!cleanPhone && !cleanCpf) {
+      return res.status(400).json({ message: "Informe celular ou CPF para consultar" });
+    }
+
+    let customer = null;
+    if (cleanPhone) customer = await storage.getCustomerByPhone(cleanPhone);
+    if (!customer && cleanCpf) customer = await storage.getCustomerByCpf(cleanCpf);
+
+    if (!customer) return res.status(404).json({ message: "Cadastro nao encontrado" });
+    const maskPhone = customer.phone ? `****${customer.phone.slice(-4)}` : null;
+    const maskCpf = customer.cpf ? `***.***. ${customer.cpf.slice(-5)}` : null;
+    res.json({ name: customer.name, phone: maskPhone, cpf: maskCpf, registeredSince: customer.createdAt });
   });
 
   app.get("/api/products", async (_req, res) => {
@@ -143,13 +194,56 @@ export async function registerRoutes(
   app.post("/api/customers", requireModule("customers"), async (req, res) => {
     const parsed = insertCustomerSchema.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ message: parsed.error.message });
-    const customer = await storage.createCustomer(parsed.data);
+
+    const phone = parsed.data.phone?.replace(/\D/g, "") || null;
+    const cpf = parsed.data.cpf?.replace(/\D/g, "") || null;
+
+    if (phone) {
+      const existing = await storage.getCustomerByPhone(phone);
+      if (existing) return res.status(409).json({ message: `Celular ja cadastrado para: ${existing.name}`, existingCustomer: existing });
+    }
+    if (cpf) {
+      const existing = await storage.getCustomerByCpf(cpf);
+      if (existing) return res.status(409).json({ message: `CPF ja cadastrado para: ${existing.name}`, existingCustomer: existing });
+    }
+
+    const customer = await storage.createCustomer({ ...parsed.data, phone, cpf });
     res.status(201).json(customer);
   });
 
   app.patch("/api/customers/:id", requireModule("customers"), async (req, res) => {
-    const customer = await storage.updateCustomer(req.params.id, req.body);
-    if (!customer) return res.status(404).json({ message: "Customer not found" });
+    const { name, phone, email, cpf, active } = req.body;
+    const updateData: any = {};
+    if (name !== undefined) updateData.name = name;
+    if (email !== undefined) updateData.email = email;
+    if (active !== undefined) updateData.active = !!active;
+
+    const cleanPhone = phone !== undefined ? (phone?.replace(/\D/g, "") || null) : undefined;
+    const cleanCpf = cpf !== undefined ? (cpf?.replace(/\D/g, "") || null) : undefined;
+
+    if (cleanPhone !== undefined) {
+      if (cleanPhone && (cleanPhone.length < 10 || cleanPhone.length > 11)) {
+        return res.status(400).json({ message: "Celular deve ter 10 ou 11 digitos" });
+      }
+      if (cleanPhone) {
+        const existing = await storage.getCustomerByPhone(cleanPhone);
+        if (existing && existing.id !== req.params.id) return res.status(409).json({ message: `Celular ja cadastrado para: ${existing.name}` });
+      }
+      updateData.phone = cleanPhone;
+    }
+    if (cleanCpf !== undefined) {
+      if (cleanCpf && cleanCpf.length !== 11) {
+        return res.status(400).json({ message: "CPF deve ter 11 digitos" });
+      }
+      if (cleanCpf) {
+        const existing = await storage.getCustomerByCpf(cleanCpf);
+        if (existing && existing.id !== req.params.id) return res.status(409).json({ message: `CPF ja cadastrado para: ${existing.name}` });
+      }
+      updateData.cpf = cleanCpf;
+    }
+
+    const customer = await storage.updateCustomer(req.params.id, updateData);
+    if (!customer) return res.status(404).json({ message: "Cliente nao encontrado" });
     res.json(customer);
   });
 

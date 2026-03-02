@@ -91,6 +91,7 @@ export interface DailySummary {
 export interface Customer {
   id: string;
   name: string;
+  cpf: string | null;
   phone: string | null;
   email: string | null;
   qrCode: string | null;
@@ -230,7 +231,7 @@ export const api = {
     return res.json();
   },
 
-  async createCustomer(data: { name: string; phone?: string; email?: string }): Promise<Customer> {
+  async createCustomer(data: { name: string; cpf?: string; phone?: string; email?: string }): Promise<Customer> {
     const res = await apiRequest("POST", "/api/customers", data);
     return res.json();
   },

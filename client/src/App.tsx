@@ -15,6 +15,7 @@ import Customers from "@/pages/customers";
 import Closing from "@/pages/closing";
 import AdminPage from "@/pages/admin";
 import LoginPage from "@/pages/login";
+import PortalPage from "@/pages/portal";
 import { Layout } from "@/components/layout";
 
 function AccessDenied() {
@@ -74,9 +75,14 @@ function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
-        <AuthProvider>
-          <ProtectedRouter />
-        </AuthProvider>
+        <Switch>
+          <Route path="/portal" component={PortalPage} />
+          <Route>
+            <AuthProvider>
+              <ProtectedRouter />
+            </AuthProvider>
+          </Route>
+        </Switch>
         <Toaster />
       </TooltipProvider>
     </QueryClientProvider>

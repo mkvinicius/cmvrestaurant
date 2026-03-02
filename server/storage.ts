@@ -45,6 +45,8 @@ export interface IStorage {
 
   getCustomers(): Promise<Customer[]>;
   getCustomer(id: string): Promise<Customer | undefined>;
+  getCustomerByPhone(phone: string): Promise<Customer | undefined>;
+  getCustomerByCpf(cpf: string): Promise<Customer | undefined>;
   createCustomer(customer: InsertCustomer): Promise<Customer>;
   updateCustomer(id: string, data: Partial<InsertCustomer>): Promise<Customer | undefined>;
 
@@ -196,6 +198,16 @@ export class DatabaseStorage implements IStorage {
 
   async getCustomer(id: string): Promise<Customer | undefined> {
     const [customer] = await db.select().from(customers).where(eq(customers.id, id));
+    return customer;
+  }
+
+  async getCustomerByPhone(phone: string): Promise<Customer | undefined> {
+    const [customer] = await db.select().from(customers).where(eq(customers.phone, phone));
+    return customer;
+  }
+
+  async getCustomerByCpf(cpf: string): Promise<Customer | undefined> {
+    const [customer] = await db.select().from(customers).where(eq(customers.cpf, cpf));
     return customer;
   }
 
