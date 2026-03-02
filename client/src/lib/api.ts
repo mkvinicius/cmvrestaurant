@@ -104,6 +104,24 @@ export interface ActivityLog {
   createdAt: string;
 }
 
+export interface AdminUser {
+  id: string;
+  username: string;
+  displayName: string;
+  role: "admin" | "staff";
+  active: boolean;
+  createdAt: string;
+}
+
+export interface AdminStats {
+  users: number;
+  products: number;
+  orders: number;
+  todayOrders: number;
+  todayRevenue: string;
+  customers: number;
+}
+
 export const api = {
   async getProducts(): Promise<Product[]> {
     const res = await fetch("/api/products");
@@ -226,7 +244,27 @@ export const api = {
   },
 
   async getActivityLogs(limit?: number): Promise<ActivityLog[]> {
-    const res = await fetch(`/api/activity-logs?limit=${limit || 100}`);
+    const res = await fetch(`/api/activity-logs?limit=${limit || 100}`, { credentials: "include" });
+    return res.json();
+  },
+
+  async getUsers(): Promise<AdminUser[]> {
+    const res = await fetch("/api/users", { credentials: "include" });
+    return res.json();
+  },
+
+  async createUser(data: { username: string; password: string; displayName: string; role: "admin" | "staff" }): Promise<AdminUser> {
+    const res = await apiRequest("POST", "/api/users", data);
+    return res.json();
+  },
+
+  async updateUser(id: string, data: Partial<{ username: string; password: string; displayName: string; role: "admin" | "staff"; active: boolean }>): Promise<AdminUser> {
+    const res = await apiRequest("PATCH", `/api/users/${id}`, data);
+    return res.json();
+  },
+
+  async getAdminStats(): Promise<AdminStats> {
+    const res = await fetch("/api/admin/stats", { credentials: "include" });
     return res.json();
   },
 };

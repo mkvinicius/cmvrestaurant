@@ -68,6 +68,8 @@ stock_movements, activity_logs, dishes, daily_menus, sync_events
 
 All prefixed with `/api/`:
 - Auth: POST /auth/login, POST /auth/logout, GET /auth/me (public routes)
+- Users (admin only): GET/POST /users, PATCH /users/:id
+- Admin Stats: GET /admin/stats (admin only)
 - Products: GET/POST /products, PATCH/DELETE /products/:id
 - Orders: GET /orders, GET /orders/active, POST /orders, PATCH /orders/:id
 - Order Items: POST /orders/:id/items, GET /orders/:id/items

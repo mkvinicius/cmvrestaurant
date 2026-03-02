@@ -2,7 +2,7 @@ import { Link, useLocation } from "wouter";
 import { useAppStore } from "@/lib/store";
 import { useAuth } from "@/hooks/use-auth";
 import { cn } from "@/lib/utils";
-import { Wifi, WifiOff, RefreshCw, LayoutGrid, Monitor, Scale, Package, ChefHat, Users, BarChart3, Menu, X, LogOut, UserCircle } from "lucide-react";
+import { Wifi, WifiOff, RefreshCw, LayoutGrid, Monitor, Scale, Package, ChefHat, Users, BarChart3, Menu, X, LogOut, UserCircle, Shield } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Toaster } from "@/components/ui/toaster";
 import { useEffect, useState } from "react";
@@ -45,6 +45,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
     { href: "/kitchen", label: "Cozinha", icon: ChefHat },
     { href: "/customers", label: "Clientes", icon: Users },
     { href: "/closing", label: "Fechamento", icon: BarChart3 },
+    ...(user?.role === "admin" ? [{ href: "/admin", label: "Admin", icon: Shield }] : []),
   ];
 
   return (

@@ -2,11 +2,14 @@ import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { requireAuth, requireAdmin } from "./auth";
+import { db } from "./db";
+import { sql, gte, eq } from "drizzle-orm";
 import {
   insertProductSchema, insertOrderSchema, insertOrderItemSchema,
   insertPaymentSchema, insertCustomerSchema, insertCategorySchema,
   insertStockMovementSchema, insertDishSchema, insertDailyMenuSchema,
   insertUserSchema,
+  users, products, orders, payments, customers,
 } from "@shared/schema";
 
 export async function registerRoutes(
@@ -184,7 +187,7 @@ export async function registerRoutes(
     res.status(201).json(movement);
   });
 
-  app.get("/api/activity-logs", async (req, res) => {
+  app.get("/api/activity-logs", requireAdmin, async (req, res) => {
     const limit = parseInt(req.query.limit as string) || 100;
     const logs = await storage.getActivityLogs(limit);
     res.json(logs);
@@ -235,6 +238,92 @@ export async function registerRoutes(
     const menu = await storage.updateDailyMenu(req.params.id, req.body);
     if (!menu) return res.status(404).json({ message: "Menu not found" });
     res.json(menu);
+  });
+
+  app.get("/api/users", requireAdmin, async (_req, res) => {
+    const allUsers = await storage.getUsers();
+    const sanitized = allUsers.map(({ password, ...u }) => u);
+    res.json(sanitized);
+  });
+
+  app.post("/api/users", requireAdmin, async (req, res) => {
+    const parsed = insertUserSchema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ message: parsed.error.message });
+
+    const existing = await storage.getUserByUsername(parsed.data.username);
+    if (existing) return res.status(409).json({ message: "Usuário já existe" });
+
+    const bcrypt = await import("bcryptjs");
+    const hashedPassword = await bcrypt.hash(parsed.data.password, 10);
+    const user = await storage.createUser({ ...parsed.data, password: hashedPassword });
+
+    await storage.createActivityLog({
+      action: "CREATE_USER",
+      entity: "user",
+      entityId: user.id,
+      details: `Criou usuário ${user.username} (${user.role})`,
+      userId: (req.user as any)?.id,
+    });
+
+    const { password, ...sanitized } = user;
+    res.status(201).json(sanitized);
+  });
+
+  app.patch("/api/users/:id", requireAdmin, async (req, res) => {
+    const { password, displayName, role, active } = req.body;
+    const updateData: any = {};
+
+    if (displayName !== undefined) updateData.displayName = displayName;
+    if (role !== undefined && (role === "admin" || role === "staff")) updateData.role = role;
+    if (active !== undefined) updateData.active = !!active;
+
+    if (password && typeof password === "string" && password.trim()) {
+      const bcrypt = await import("bcryptjs");
+      updateData.password = await bcrypt.hash(password, 10);
+    }
+
+    if (Object.keys(updateData).length === 0) {
+      return res.status(400).json({ message: "Nenhum campo para atualizar" });
+    }
+
+    if (active === false && req.params.id === (req.user as any)?.id) {
+      return res.status(400).json({ message: "Não é possível desativar seu próprio usuário" });
+    }
+
+    const user = await storage.updateUser(req.params.id, updateData);
+    if (!user) return res.status(404).json({ message: "Usuário não encontrado" });
+
+    await storage.createActivityLog({
+      action: "UPDATE_USER",
+      entity: "user",
+      entityId: user.id,
+      details: `Atualizou usuário ${user.username}${active !== undefined ? ` (active: ${active})` : ''}`,
+      userId: (req.user as any)?.id,
+    });
+
+    const { password: _, ...sanitized } = user;
+    res.json(sanitized);
+  });
+
+  app.get("/api/admin/stats", requireAdmin, async (_req, res) => {
+    const [userCount] = await db.select({ count: sql<number>`COUNT(*)::int` }).from(users);
+    const [productCount] = await db.select({ count: sql<number>`COUNT(*)::int` }).from(products).where(eq(products.active, true));
+    const [orderCount] = await db.select({ count: sql<number>`COUNT(*)::int` }).from(orders);
+    const [todayOrders] = await db.select({ count: sql<number>`COUNT(*)::int` }).from(orders)
+      .where(gte(orders.createdAt, sql`CURRENT_DATE`));
+    const [todayRevenue] = await db.select({ total: sql<string>`COALESCE(SUM(${payments.amount}::numeric), 0)::text` })
+      .from(payments)
+      .where(gte(payments.createdAt, sql`CURRENT_DATE`));
+    const [customerCount] = await db.select({ count: sql<number>`COUNT(*)::int` }).from(customers);
+
+    res.json({
+      users: userCount.count,
+      products: productCount.count,
+      orders: orderCount.count,
+      todayOrders: todayOrders.count,
+      todayRevenue: todayRevenue.total,
+      customers: customerCount.count,
+    });
   });
 
   app.post("/api/seed", async (_req, res) => {

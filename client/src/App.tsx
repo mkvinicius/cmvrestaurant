@@ -13,6 +13,7 @@ import Inventory from "@/pages/inventory";
 import Kitchen from "@/pages/kitchen";
 import Customers from "@/pages/customers";
 import Closing from "@/pages/closing";
+import AdminPage from "@/pages/admin";
 import LoginPage from "@/pages/login";
 
 function ProtectedRouter() {
@@ -42,6 +43,7 @@ function ProtectedRouter() {
       <Route path="/kitchen" component={Kitchen} />
       <Route path="/customers" component={Customers} />
       <Route path="/closing" component={Closing} />
+      <Route path="/admin" component={AdminPage} />
       <Route component={NotFound} />
     </Switch>
   );
