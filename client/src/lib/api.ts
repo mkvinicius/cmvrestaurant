@@ -9,13 +9,44 @@ export interface Product {
   code: string;
   name: string;
   price: string;
+  costPrice: string | null;
   unit: UnitType;
   category: "BUFFET" | "DRINK" | "DESSERT" | "OTHER";
   categoryId: string | null;
+  supplierId: string | null;
   active: boolean;
   stockQty: string;
   minStock: string;
   createdAt: string;
+}
+
+export interface Category {
+  id: string;
+  name: string;
+  type: "BUFFET" | "DRINK" | "DESSERT" | "OTHER";
+  description: string | null;
+  color: string | null;
+  sortOrder: number;
+  active: boolean;
+  createdAt: string;
+}
+
+export interface Supplier {
+  id: string;
+  name: string;
+  phone: string | null;
+  email: string | null;
+  cnpj: string | null;
+  notes: string | null;
+  active: boolean;
+  createdAt: string;
+}
+
+export interface InventoryReport {
+  cmv: { totalCost: string; totalRevenue: string; cmvPercent: string };
+  stockPosition: { productId: string; productName: string; code: string; stockQty: string; costPrice: string; totalValue: string; minStock: string; unit: string }[];
+  lowStock: { productId: string; productName: string; code: string; stockQty: string; minStock: string; deficit: string; unit: string }[];
+  movementSummary: { type: string; totalQty: string; count: number }[];
 }
 
 export interface OrderItem {
@@ -89,6 +120,7 @@ export interface StockMovement {
   productId: string;
   type: "IN" | "OUT" | "ADJUSTMENT";
   quantity: string;
+  unitCost: string | null;
   reason: string | null;
   userId: string | null;
   createdAt: string;
@@ -274,6 +306,45 @@ export const api = {
 
   async getAdminStats(): Promise<AdminStats> {
     const res = await fetchWithAuth("/api/admin/stats");
+    return res.json();
+  },
+
+  async getCategories(): Promise<Category[]> {
+    const res = await fetchWithAuth("/api/categories");
+    return res.json();
+  },
+
+  async createCategory(data: { name: string; type?: string; description?: string; color?: string; sortOrder?: number }): Promise<Category> {
+    const res = await apiRequest("POST", "/api/categories", data);
+    return res.json();
+  },
+
+  async updateCategory(id: string, data: Partial<Category>): Promise<Category> {
+    const res = await apiRequest("PATCH", `/api/categories/${id}`, data);
+    return res.json();
+  },
+
+  async deleteCategory(id: string): Promise<void> {
+    await apiRequest("DELETE", `/api/categories/${id}`);
+  },
+
+  async getSuppliers(): Promise<Supplier[]> {
+    const res = await fetchWithAuth("/api/suppliers");
+    return res.json();
+  },
+
+  async createSupplier(data: { name: string; phone?: string; email?: string; cnpj?: string; notes?: string }): Promise<Supplier> {
+    const res = await apiRequest("POST", "/api/suppliers", data);
+    return res.json();
+  },
+
+  async updateSupplier(id: string, data: Partial<Supplier>): Promise<Supplier> {
+    const res = await apiRequest("PATCH", `/api/suppliers/${id}`, data);
+    return res.json();
+  },
+
+  async getInventoryReport(startDate: string, endDate: string): Promise<InventoryReport> {
+    const res = await fetchWithAuth(`/api/inventory/reports?startDate=${startDate}&endDate=${endDate}`);
     return res.json();
   },
 };

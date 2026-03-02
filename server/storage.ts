@@ -2,7 +2,7 @@ import { eq, desc, and, gte, lte, sql } from "drizzle-orm";
 import { db } from "./db";
 import {
   users, products, orders, orderItems, payments, customers,
-  categories, stockMovements, activityLogs, dishes, dailyMenus, syncEvents,
+  categories, stockMovements, activityLogs, dishes, dailyMenus, syncEvents, suppliers,
   type User, type InsertUser,
   type Product, type InsertProduct,
   type Order, type InsertOrder,
@@ -10,6 +10,7 @@ import {
   type Payment, type InsertPayment,
   type Customer, type InsertCustomer,
   type Category, type InsertCategory,
+  type Supplier, type InsertSupplier,
   type StockMovement, type InsertStockMovement,
   type Dish, type InsertDish,
   type DailyMenu, type InsertDailyMenu,
@@ -26,7 +27,7 @@ export interface IStorage {
   getProducts(): Promise<Product[]>;
   getProduct(id: string): Promise<Product | undefined>;
   createProduct(product: InsertProduct): Promise<Product>;
-  updateProduct(id: string, product: Partial<InsertProduct>): Promise<Product | undefined>;
+  updateProduct(id: string, product: Partial<InsertProduct & { active: boolean }>): Promise<Product | undefined>;
   deleteProduct(id: string): Promise<void>;
 
   getOrders(): Promise<Order[]>;
@@ -49,8 +50,16 @@ export interface IStorage {
 
   getCategories(): Promise<Category[]>;
   createCategory(category: InsertCategory): Promise<Category>;
+  updateCategory(id: string, data: Partial<InsertCategory & { active: boolean }>): Promise<Category | undefined>;
+  deleteCategory(id: string): Promise<void>;
+
+  getSuppliers(): Promise<Supplier[]>;
+  getSupplier(id: string): Promise<Supplier | undefined>;
+  createSupplier(supplier: InsertSupplier): Promise<Supplier>;
+  updateSupplier(id: string, data: Partial<InsertSupplier & { active: boolean }>): Promise<Supplier | undefined>;
 
   getStockMovements(productId?: string): Promise<StockMovement[]>;
+  getStockMovementsByDateRange(start: Date, end: Date, productId?: string): Promise<StockMovement[]>;
   createStockMovement(movement: InsertStockMovement): Promise<StockMovement>;
 
   createActivityLog(log: { action: string; entity: string; entityId?: string; details?: string; userId?: string }): Promise<ActivityLog>;
@@ -68,6 +77,13 @@ export interface IStorage {
   updateDailyMenu(id: string, data: Partial<InsertDailyMenu>): Promise<DailyMenu | undefined>;
 
   getDailySalesSummary(date: string): Promise<{ method: string; total: string; count: number }[]>;
+
+  getInventoryReport(startDate: string, endDate: string): Promise<{
+    cmv: { totalCost: string; totalRevenue: string; cmvPercent: string };
+    stockPosition: { productId: string; productName: string; code: string; stockQty: string; costPrice: string; totalValue: string; minStock: string; unit: string }[];
+    lowStock: { productId: string; productName: string; code: string; stockQty: string; minStock: string; deficit: string; unit: string }[];
+    movementSummary: { type: string; totalQty: string; count: number }[];
+  }>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -109,7 +125,7 @@ export class DatabaseStorage implements IStorage {
     return created;
   }
 
-  async updateProduct(id: string, data: Partial<InsertProduct>): Promise<Product | undefined> {
+  async updateProduct(id: string, data: Partial<InsertProduct & { active: boolean }>): Promise<Product | undefined> {
     const [updated] = await db.update(products).set(data).where(eq(products.id, id)).returning();
     return updated;
   }
@@ -202,13 +218,49 @@ export class DatabaseStorage implements IStorage {
     return created;
   }
 
+  async updateCategory(id: string, data: Partial<InsertCategory & { active: boolean }>): Promise<Category | undefined> {
+    const [updated] = await db.update(categories).set(data).where(eq(categories.id, id)).returning();
+    return updated;
+  }
+
+  async deleteCategory(id: string): Promise<void> {
+    await db.update(categories).set({ active: false }).where(eq(categories.id, id));
+  }
+
+  async getSuppliers(): Promise<Supplier[]> {
+    return db.select().from(suppliers).orderBy(suppliers.name);
+  }
+
+  async getSupplier(id: string): Promise<Supplier | undefined> {
+    const [supplier] = await db.select().from(suppliers).where(eq(suppliers.id, id));
+    return supplier;
+  }
+
+  async createSupplier(supplier: InsertSupplier): Promise<Supplier> {
+    const [created] = await db.insert(suppliers).values(supplier).returning();
+    return created;
+  }
+
+  async updateSupplier(id: string, data: Partial<InsertSupplier & { active: boolean }>): Promise<Supplier | undefined> {
+    const [updated] = await db.update(suppliers).set(data).where(eq(suppliers.id, id)).returning();
+    return updated;
+  }
+
   async getStockMovements(productId?: string): Promise<StockMovement[]> {
     if (productId) {
       return db.select().from(stockMovements)
         .where(eq(stockMovements.productId, productId))
         .orderBy(desc(stockMovements.createdAt));
     }
-    return db.select().from(stockMovements).orderBy(desc(stockMovements.createdAt));
+    return db.select().from(stockMovements).orderBy(desc(stockMovements.createdAt)).limit(200);
+  }
+
+  async getStockMovementsByDateRange(start: Date, end: Date, productId?: string): Promise<StockMovement[]> {
+    const conditions = [gte(stockMovements.createdAt, start), lte(stockMovements.createdAt, end)];
+    if (productId) conditions.push(eq(stockMovements.productId, productId));
+    return db.select().from(stockMovements)
+      .where(and(...conditions))
+      .orderBy(desc(stockMovements.createdAt));
   }
 
   async createStockMovement(movement: InsertStockMovement): Promise<StockMovement> {
@@ -290,6 +342,72 @@ export class DatabaseStorage implements IStorage {
     .where(and(gte(payments.createdAt, startOfDay), lte(payments.createdAt, endOfDay)))
     .groupBy(payments.method);
     return result;
+  }
+
+  async getInventoryReport(startDate: string, endDate: string) {
+    const start = new Date(startDate + "T00:00:00");
+    const end = new Date(endDate + "T23:59:59");
+
+    const [cmvResult] = await db.select({
+      totalCost: sql<string>`COALESCE(SUM(
+        CASE WHEN sm.type = 'OUT' THEN sm.quantity::numeric * COALESCE(p.cost_price::numeric, 0) ELSE 0 END
+      ), 0)::text`,
+    })
+    .from(stockMovements)
+    .innerJoin(products, eq(stockMovements.productId, products.id))
+    .where(and(gte(stockMovements.createdAt, start), lte(stockMovements.createdAt, end)));
+
+    const [revenueResult] = await db.select({
+      totalRevenue: sql<string>`COALESCE(SUM(${payments.amount}::numeric), 0)::text`,
+    })
+    .from(payments)
+    .where(and(gte(payments.createdAt, start), lte(payments.createdAt, end)));
+
+    const totalCost = parseFloat(cmvResult?.totalCost || "0");
+    const totalRevenue = parseFloat(revenueResult?.totalRevenue || "0");
+    const cmvPercent = totalRevenue > 0 ? ((totalCost / totalRevenue) * 100).toFixed(1) : "0";
+
+    const allProducts = await this.getProducts();
+    const stockPosition = allProducts
+      .filter(p => p.active)
+      .map(p => ({
+        productId: p.id,
+        productName: p.name,
+        code: p.code,
+        stockQty: p.stockQty as string,
+        costPrice: (p.costPrice || "0") as string,
+        totalValue: (parseFloat(p.stockQty as string) * parseFloat((p.costPrice || "0") as string)).toFixed(2),
+        minStock: p.minStock as string,
+        unit: p.unit,
+      }));
+
+    const lowStock = allProducts
+      .filter(p => p.active && parseFloat(p.stockQty as string) < parseFloat(p.minStock as string) && parseFloat(p.minStock as string) > 0)
+      .map(p => ({
+        productId: p.id,
+        productName: p.name,
+        code: p.code,
+        stockQty: p.stockQty as string,
+        minStock: p.minStock as string,
+        deficit: (parseFloat(p.minStock as string) - parseFloat(p.stockQty as string)).toFixed(3),
+        unit: p.unit,
+      }));
+
+    const movementSummary = await db.select({
+      type: stockMovements.type,
+      totalQty: sql<string>`COALESCE(SUM(${stockMovements.quantity}::numeric), 0)::text`,
+      count: sql<number>`COUNT(*)::int`,
+    })
+    .from(stockMovements)
+    .where(and(gte(stockMovements.createdAt, start), lte(stockMovements.createdAt, end)))
+    .groupBy(stockMovements.type);
+
+    return {
+      cmv: { totalCost: totalCost.toFixed(2), totalRevenue: totalRevenue.toFixed(2), cmvPercent },
+      stockPosition,
+      lowStock,
+      movementSummary,
+    };
   }
 }
 

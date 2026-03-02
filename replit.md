@@ -45,7 +45,7 @@ client/src/
 
 ## Database Tables
 
-users, categories, products, orders, order_items, payments, customers,
+users, categories, suppliers, products, orders, order_items, payments, customers,
 stock_movements, activity_logs, dishes, daily_menus, sync_events
 
 ## Key Features
@@ -65,7 +65,12 @@ stock_movements, activity_logs, dishes, daily_menus, sync_events
 - **Cash change calc**: Cashier calculates troco automatically
 - **Receipt simulation**: Non-fiscal receipt shown after payment
 - **Multi-terminal**: Cashier + Scale stations with station ID tracking
-- **Inventory**: Full product CRUD + stock IN/OUT/ADJUSTMENT movements
+- **Inventory (Professional)**: 5-tab module (Produtos, Categorias, Fornecedores, Movimentacoes, Relatorios)
+  - Products: cost price, supplier link, margin calc, min stock alerts
+  - Categories: CRUD with color badges, product count per category
+  - Suppliers: CRUD with CNPJ, phone, email, linked product count
+  - Stock Movements: full history with type/product filters
+  - Reports: CMV dashboard (cost vs revenue %), stock valuation, low stock alerts
 - **Kitchen**: Dish management + daily menu builder
 - **Daily Closing**: Sales summary grouped by payment method
 - **Seed**: Initial data (admin user + 5 products) created automatically on first startup
@@ -91,6 +96,9 @@ All prefixed with `/api/`:
 - Dishes: GET/POST /dishes, PATCH/DELETE /dishes/:id
 - Daily Menus: GET /daily-menus, POST /daily-menus, PATCH /daily-menus/:id
 - Stock: GET/POST /stock-movements
+- Categories: GET/POST /categories, PATCH/DELETE /categories/:id
+- Suppliers: GET/POST /suppliers, PATCH /suppliers/:id
+- Inventory Reports: GET /inventory/reports?startDate=&endDate=
 
 ## Design
 

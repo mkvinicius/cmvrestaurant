@@ -24,7 +24,22 @@ export const categories = pgTable("categories", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   name: text("name").notNull(),
   type: categoryEnum("type").notNull().default("OTHER"),
+  description: text("description"),
+  color: text("color").default("#6b7280"),
   sortOrder: integer("sort_order").notNull().default(0),
+  active: boolean("active").notNull().default(true),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const suppliers = pgTable("suppliers", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: text("name").notNull(),
+  phone: text("phone"),
+  email: text("email"),
+  cnpj: text("cnpj"),
+  notes: text("notes"),
+  active: boolean("active").notNull().default(true),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
 export const products = pgTable("products", {
@@ -32,9 +47,11 @@ export const products = pgTable("products", {
   code: text("code").notNull().unique(),
   name: text("name").notNull(),
   price: numeric("price", { precision: 10, scale: 2 }).notNull(),
+  costPrice: numeric("cost_price", { precision: 10, scale: 2 }).default("0"),
   unit: unitEnum("unit").notNull().default("UN"),
   category: categoryEnum("category").notNull().default("OTHER"),
   categoryId: varchar("category_id"),
+  supplierId: varchar("supplier_id"),
   active: boolean("active").notNull().default(true),
   stockQty: numeric("stock_qty", { precision: 10, scale: 3 }).notNull().default("0"),
   minStock: numeric("min_stock", { precision: 10, scale: 3 }).notNull().default("0"),
@@ -88,6 +105,7 @@ export const stockMovements = pgTable("stock_movements", {
   productId: varchar("product_id").notNull(),
   type: stockMovementTypeEnum("type").notNull(),
   quantity: numeric("quantity", { precision: 10, scale: 3 }).notNull(),
+  unitCost: numeric("unit_cost", { precision: 10, scale: 2 }),
   reason: text("reason"),
   userId: varchar("user_id"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
@@ -140,9 +158,11 @@ export const insertProductSchema = createInsertSchema(products).pick({
   code: true,
   name: true,
   price: true,
+  costPrice: true,
   unit: true,
   category: true,
   categoryId: true,
+  supplierId: true,
   stockQty: true,
   minStock: true,
 });
@@ -180,13 +200,24 @@ export const insertCustomerSchema = createInsertSchema(customers).pick({
 export const insertCategorySchema = createInsertSchema(categories).pick({
   name: true,
   type: true,
+  description: true,
+  color: true,
   sortOrder: true,
+});
+
+export const insertSupplierSchema = createInsertSchema(suppliers).pick({
+  name: true,
+  phone: true,
+  email: true,
+  cnpj: true,
+  notes: true,
 });
 
 export const insertStockMovementSchema = createInsertSchema(stockMovements).pick({
   productId: true,
   type: true,
   quantity: true,
+  unitCost: true,
   reason: true,
   userId: true,
 });
@@ -217,6 +248,8 @@ export type InsertCustomer = z.infer<typeof insertCustomerSchema>;
 export type Customer = typeof customers.$inferSelect;
 export type InsertCategory = z.infer<typeof insertCategorySchema>;
 export type Category = typeof categories.$inferSelect;
+export type InsertSupplier = z.infer<typeof insertSupplierSchema>;
+export type Supplier = typeof suppliers.$inferSelect;
 export type InsertStockMovement = z.infer<typeof insertStockMovementSchema>;
 export type StockMovement = typeof stockMovements.$inferSelect;
 export type InsertDish = z.infer<typeof insertDishSchema>;

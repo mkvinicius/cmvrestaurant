@@ -8,7 +8,7 @@ import {
   insertProductSchema, insertOrderSchema, insertOrderItemSchema,
   insertPaymentSchema, insertCustomerSchema, insertCategorySchema,
   insertStockMovementSchema, insertDishSchema, insertDailyMenuSchema,
-  insertUserSchema,
+  insertUserSchema, insertSupplierSchema,
   users, products, orders, payments, customers,
 } from "@shared/schema";
 
@@ -163,6 +163,68 @@ export async function registerRoutes(
     if (!parsed.success) return res.status(400).json({ message: parsed.error.message });
     const category = await storage.createCategory(parsed.data);
     res.status(201).json(category);
+  });
+
+  app.patch("/api/categories/:id", async (req, res) => {
+    const { name, type, description, color, sortOrder, active } = req.body;
+    const updateData: any = {};
+    if (name !== undefined) updateData.name = name;
+    if (type !== undefined) updateData.type = type;
+    if (description !== undefined) updateData.description = description;
+    if (color !== undefined) updateData.color = color;
+    if (sortOrder !== undefined) updateData.sortOrder = parseInt(sortOrder) || 0;
+    if (active !== undefined) updateData.active = !!active;
+    if (Object.keys(updateData).length === 0) return res.status(400).json({ message: "Nenhum campo para atualizar" });
+    const category = await storage.updateCategory(req.params.id, updateData);
+    if (!category) return res.status(404).json({ message: "Categoria não encontrada" });
+    res.json(category);
+  });
+
+  app.delete("/api/categories/:id", async (req, res) => {
+    await storage.deleteCategory(req.params.id);
+    await storage.createActivityLog({ action: "DELETE", entity: "category", entityId: req.params.id });
+    res.status(204).send();
+  });
+
+  app.get("/api/suppliers", async (_req, res) => {
+    const sups = await storage.getSuppliers();
+    res.json(sups);
+  });
+
+  app.post("/api/suppliers", async (req, res) => {
+    const parsed = insertSupplierSchema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ message: parsed.error.message });
+    const supplier = await storage.createSupplier(parsed.data);
+    await storage.createActivityLog({ action: "CREATE", entity: "supplier", entityId: supplier.id, details: supplier.name });
+    res.status(201).json(supplier);
+  });
+
+  app.patch("/api/suppliers/:id", async (req, res) => {
+    const { name, phone, email, cnpj, notes, active } = req.body;
+    const updateData: any = {};
+    if (name !== undefined) updateData.name = name;
+    if (phone !== undefined) updateData.phone = phone;
+    if (email !== undefined) updateData.email = email;
+    if (cnpj !== undefined) updateData.cnpj = cnpj;
+    if (notes !== undefined) updateData.notes = notes;
+    if (active !== undefined) updateData.active = !!active;
+    if (Object.keys(updateData).length === 0) return res.status(400).json({ message: "Nenhum campo para atualizar" });
+    const supplier = await storage.updateSupplier(req.params.id, updateData);
+    if (!supplier) return res.status(404).json({ message: "Fornecedor não encontrado" });
+    res.json(supplier);
+  });
+
+  app.delete("/api/suppliers/:id", async (req, res) => {
+    await storage.updateSupplier(req.params.id, { active: false });
+    await storage.createActivityLog({ action: "DELETE", entity: "supplier", entityId: req.params.id });
+    res.status(204).send();
+  });
+
+  app.get("/api/inventory/reports", async (req, res) => {
+    const startDate = (req.query.startDate as string) || new Date().toISOString().split("T")[0];
+    const endDate = (req.query.endDate as string) || new Date().toISOString().split("T")[0];
+    const report = await storage.getInventoryReport(startDate, endDate);
+    res.json(report);
   });
 
   app.get("/api/stock-movements", async (req, res) => {
