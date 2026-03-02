@@ -1,7 +1,8 @@
 import { Link, useLocation } from "wouter";
 import { useAppStore } from "@/lib/store";
+import { useAuth } from "@/hooks/use-auth";
 import { cn } from "@/lib/utils";
-import { Wifi, WifiOff, RefreshCw, LayoutGrid, Monitor, Scale, Package, ChefHat, Users, BarChart3, Menu, X } from "lucide-react";
+import { Wifi, WifiOff, RefreshCw, LayoutGrid, Monitor, Scale, Package, ChefHat, Users, BarChart3, Menu, X, LogOut, UserCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Toaster } from "@/components/ui/toaster";
 import { useEffect, useState } from "react";
@@ -9,6 +10,7 @@ import { useEffect, useState } from "react";
 export function Layout({ children }: { children: React.ReactNode }) {
   const [location] = useLocation();
   const { stationId, isOnline, setOnline, syncQueue, processSyncQueue } = useAppStore();
+  const { user, logout } = useAuth();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const pendingEvents = syncQueue.filter(e => e.status === 'PENDING').length;
@@ -120,6 +122,25 @@ export function Layout({ children }: { children: React.ReactNode }) {
             {isOnline ? <Wifi className="w-3 h-3" /> : <WifiOff className="w-3 h-3" />}
             <span className="hidden sm:inline">{isOnline ? "Online" : "Offline"}</span>
           </div>
+
+          {user && (
+            <div className="flex items-center gap-1.5">
+              <div className="hidden md:flex items-center gap-1 text-xs text-muted-foreground">
+                <UserCircle className="w-3.5 h-3.5" />
+                <span className="font-medium">{user.displayName || user.username}</span>
+              </div>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-7 w-7 text-muted-foreground hover:text-destructive"
+                onClick={() => logout()}
+                data-testid="button-logout"
+                title="Sair"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+              </Button>
+            </div>
+          )}
         </div>
       </header>
 
@@ -138,6 +159,25 @@ export function Layout({ children }: { children: React.ReactNode }) {
               </Button>
             </Link>
           ))}
+          {user && (
+            <div className="w-full flex items-center justify-between pt-2 mt-1 border-t text-xs text-muted-foreground px-1">
+              <span className="flex items-center gap-1.5">
+                <UserCircle className="w-3.5 h-3.5" />
+                {user.displayName || user.username}
+                <span className="text-[10px] bg-muted px-1.5 py-0.5 rounded uppercase font-semibold">{user.role}</span>
+              </span>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-7 text-xs text-muted-foreground hover:text-destructive gap-1"
+                onClick={() => logout()}
+                data-testid="button-mobile-logout"
+              >
+                <LogOut className="w-3 h-3" />
+                Sair
+              </Button>
+            </div>
+          )}
         </div>
       )}
 

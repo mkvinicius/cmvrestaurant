@@ -44,6 +44,11 @@ stock_movements, activity_logs, dishes, daily_menus, sync_events
 
 ## Key Features
 
+- **Authentication**: Session-based login with Passport.js + bcryptjs, master user (admin/admin123)
+  - All /api/* routes protected (except /api/auth/* and /api/seed)
+  - Role-based: admin / staff
+  - Session stored in PostgreSQL (user_sessions table, auto-created)
+  - Frontend: AuthProvider context, ProtectedRouter redirects to LoginPage if unauthenticated
 - **Offline-first**: Real navigator.onLine detection, sync queue for pending actions
 - **Keyboard-only POS**: Enter to submit, F2/F3/F4 for payment methods, *1/*2 for drinks
 - **Cash change calc**: Cashier calculates troco automatically
@@ -62,6 +67,7 @@ stock_movements, activity_logs, dishes, daily_menus, sync_events
 ## API Endpoints
 
 All prefixed with `/api/`:
+- Auth: POST /auth/login, POST /auth/logout, GET /auth/me (public routes)
 - Products: GET/POST /products, PATCH/DELETE /products/:id
 - Orders: GET /orders, GET /orders/active, POST /orders, PATCH /orders/:id
 - Order Items: POST /orders/:id/items, GET /orders/:id/items

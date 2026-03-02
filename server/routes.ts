@@ -1,6 +1,7 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
+import { requireAuth, requireAdmin } from "./auth";
 import {
   insertProductSchema, insertOrderSchema, insertOrderItemSchema,
   insertPaymentSchema, insertCustomerSchema, insertCategorySchema,
@@ -12,6 +13,16 @@ export async function registerRoutes(
   httpServer: Server,
   app: Express
 ): Promise<Server> {
+
+  app.use("/api", (req, res, next) => {
+    if (
+      req.path.startsWith("/auth/") ||
+      req.path === "/seed"
+    ) {
+      return next();
+    }
+    requireAuth(req, res, next);
+  });
 
   app.get("/api/products", async (_req, res) => {
     const prods = await storage.getProducts();
