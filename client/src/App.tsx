@@ -3,8 +3,8 @@ import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { AuthProvider, useAuth } from "@/hooks/use-auth";
-import { Loader2 } from "lucide-react";
+import { AuthProvider, useAuth, hasModuleAccess } from "@/hooks/use-auth";
+import { Loader2, ShieldAlert } from "lucide-react";
 import NotFound from "@/pages/not-found";
 import Dashboard from "@/pages/dashboard";
 import Cashier from "@/pages/cashier";
@@ -15,6 +15,27 @@ import Customers from "@/pages/customers";
 import Closing from "@/pages/closing";
 import AdminPage from "@/pages/admin";
 import LoginPage from "@/pages/login";
+import { Layout } from "@/components/layout";
+
+function AccessDenied() {
+  return (
+    <Layout>
+      <div className="flex-1 flex items-center justify-center p-8">
+        <div className="text-center space-y-3">
+          <ShieldAlert className="w-12 h-12 mx-auto text-destructive" />
+          <h2 className="text-xl font-bold">Acesso Negado</h2>
+          <p className="text-muted-foreground text-sm">Voce nao tem permissao para acessar este modulo.</p>
+        </div>
+      </div>
+    </Layout>
+  );
+}
+
+function ProtectedModule({ moduleName, component: Component }: { moduleName: string; component: React.ComponentType }) {
+  const { user } = useAuth();
+  if (!hasModuleAccess(user, moduleName)) return <AccessDenied />;
+  return <Component />;
+}
 
 function ProtectedRouter() {
   const { user, isLoading } = useAuth();
@@ -37,12 +58,12 @@ function ProtectedRouter() {
   return (
     <Switch>
       <Route path="/" component={Dashboard} />
-      <Route path="/cashier" component={Cashier} />
-      <Route path="/scale" component={ScaleTerminal} />
-      <Route path="/inventory" component={Inventory} />
-      <Route path="/kitchen" component={Kitchen} />
-      <Route path="/customers" component={Customers} />
-      <Route path="/closing" component={Closing} />
+      <Route path="/cashier">{() => <ProtectedModule moduleName="cashier" component={Cashier} />}</Route>
+      <Route path="/scale">{() => <ProtectedModule moduleName="scale" component={ScaleTerminal} />}</Route>
+      <Route path="/inventory">{() => <ProtectedModule moduleName="inventory" component={Inventory} />}</Route>
+      <Route path="/kitchen">{() => <ProtectedModule moduleName="kitchen" component={Kitchen} />}</Route>
+      <Route path="/customers">{() => <ProtectedModule moduleName="customers" component={Customers} />}</Route>
+      <Route path="/closing">{() => <ProtectedModule moduleName="closing" component={Closing} />}</Route>
       <Route path="/admin" component={AdminPage} />
       <Route component={NotFound} />
     </Switch>

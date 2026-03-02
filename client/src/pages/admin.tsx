@@ -19,9 +19,18 @@ import { ptBR } from "date-fns/locale";
 import {
   Shield, Users, Activity, BarChart3, Plus, Edit2, UserPlus,
   UserCheck, UserX, Lock, Eye, Package, ShoppingCart,
-  DollarSign, TrendingUp, Clock, Search, Loader2
+  DollarSign, TrendingUp, Clock, Search, Loader2, Monitor, Scale, ChefHat
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+
+const MODULE_OPTIONS = [
+  { value: "cashier", label: "Caixa", icon: Monitor },
+  { value: "scale", label: "Balanca", icon: Scale },
+  { value: "inventory", label: "Estoque", icon: Package },
+  { value: "kitchen", label: "Cozinha", icon: ChefHat },
+  { value: "customers", label: "Clientes", icon: Users },
+  { value: "closing", label: "Fechamento", icon: BarChart3 },
+] as const;
 
 export default function AdminPage() {
   const { user: currentUser } = useAuth();
@@ -143,7 +152,7 @@ function UsersTab() {
   const { user: currentUser } = useAuth();
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [editingUser, setEditingUser] = useState<AdminUser | null>(null);
-  const [formData, setFormData] = useState({ username: "", password: "", displayName: "", role: "staff" as "admin" | "staff" });
+  const [formData, setFormData] = useState({ username: "", password: "", displayName: "", role: "staff" as "admin" | "staff", allowedModules: [] as string[] });
 
   const { data: usersList = [], isLoading } = useQuery<AdminUser[]>({
     queryKey: ["/api/users"],
@@ -178,7 +187,25 @@ function UsersTab() {
   });
 
   const resetForm = () => {
-    setFormData({ username: "", password: "", displayName: "", role: "staff" });
+    setFormData({ username: "", password: "", displayName: "", role: "staff", allowedModules: [] });
+  };
+
+  const toggleModule = (mod: string) => {
+    setFormData(prev => ({
+      ...prev,
+      allowedModules: prev.allowedModules.includes(mod)
+        ? prev.allowedModules.filter(m => m !== mod)
+        : [...prev.allowedModules, mod],
+    }));
+  };
+
+  const selectAllModules = () => {
+    setFormData(prev => ({
+      ...prev,
+      allowedModules: prev.allowedModules.length === MODULE_OPTIONS.length
+        ? []
+        : MODULE_OPTIONS.map(m => m.value),
+    }));
   };
 
   const handleCreate = () => {
@@ -195,6 +222,7 @@ function UsersTab() {
     if (formData.displayName) updateData.displayName = formData.displayName;
     if (formData.role) updateData.role = formData.role;
     if (formData.password) updateData.password = formData.password;
+    updateData.allowedModules = formData.allowedModules;
     updateMutation.mutate({ id: editingUser.id, data: updateData });
   };
 
@@ -208,7 +236,7 @@ function UsersTab() {
 
   const openEdit = (user: AdminUser) => {
     setEditingUser(user);
-    setFormData({ username: user.username, password: "", displayName: user.displayName, role: user.role });
+    setFormData({ username: user.username, password: "", displayName: user.displayName, role: user.role, allowedModules: user.allowedModules || [] });
   };
 
   return (
@@ -243,6 +271,7 @@ function UsersTab() {
                     <th className="text-left font-medium pb-3 pl-2">Usuário</th>
                     <th className="text-left font-medium pb-3">Nome</th>
                     <th className="text-center font-medium pb-3">Perfil</th>
+                    <th className="text-left font-medium pb-3">Modulos</th>
                     <th className="text-center font-medium pb-3">Status</th>
                     <th className="text-left font-medium pb-3">Criado em</th>
                     <th className="text-right font-medium pb-3 pr-2">Ações</th>
@@ -267,6 +296,21 @@ function UsersTab() {
                         <Badge variant={u.role === "admin" ? "default" : "secondary"} className="text-[10px]">
                           {u.role === "admin" ? "Admin" : "Equipe"}
                         </Badge>
+                      </td>
+                      <td className="py-3">
+                        {u.role === "admin" ? (
+                          <span className="text-[10px] text-muted-foreground italic">Todos</span>
+                        ) : (u.allowedModules && u.allowedModules.length > 0) ? (
+                          <div className="flex flex-wrap gap-1">
+                            {u.allowedModules.map(m => (
+                              <Badge key={m} variant="outline" className="text-[9px] px-1 py-0">
+                                {MODULE_OPTIONS.find(o => o.value === m)?.label || m}
+                              </Badge>
+                            ))}
+                          </div>
+                        ) : (
+                          <span className="text-[10px] text-muted-foreground">Nenhum</span>
+                        )}
                       </td>
                       <td className="py-3 text-center">
                         <Badge variant={u.active ? "outline" : "destructive"} className="text-[10px]">
@@ -324,6 +368,17 @@ function UsersTab() {
                       </Badge>
                     </div>
                   </div>
+                  {u.role !== "admin" && (
+                    <div className="flex flex-wrap gap-1">
+                      {(u.allowedModules && u.allowedModules.length > 0) ? u.allowedModules.map(m => (
+                        <Badge key={m} variant="outline" className="text-[9px] px-1 py-0">
+                          {MODULE_OPTIONS.find(o => o.value === m)?.label || m}
+                        </Badge>
+                      )) : (
+                        <span className="text-[10px] text-muted-foreground">Sem modulos</span>
+                      )}
+                    </div>
+                  )}
                   <div className="flex items-center justify-between pt-1 border-t">
                     <span className="text-[11px] text-muted-foreground">
                       {format(new Date(u.createdAt), "dd/MM/yyyy", { locale: ptBR })}
@@ -397,6 +452,25 @@ function UsersTab() {
                 </SelectContent>
               </Select>
             </div>
+            {formData.role === "staff" && (
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <Label>Modulos Permitidos</Label>
+                  <Button type="button" variant="ghost" size="sm" className="h-6 text-[10px] px-2" onClick={selectAllModules} data-testid="button-toggle-all-modules-create">
+                    {formData.allowedModules.length === MODULE_OPTIONS.length ? "Desmarcar Todos" : "Todos os Modulos"}
+                  </Button>
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  {MODULE_OPTIONS.map(mod => (
+                    <label key={mod.value} className={cn("flex items-center gap-2 border rounded-md p-2 cursor-pointer transition-colors text-sm", formData.allowedModules.includes(mod.value) ? "bg-primary/5 border-primary/30" : "hover:bg-muted/50")} data-testid={`checkbox-module-${mod.value}-create`}>
+                      <input type="checkbox" className="accent-primary" checked={formData.allowedModules.includes(mod.value)} onChange={() => toggleModule(mod.value)} />
+                      <mod.icon className="w-3.5 h-3.5 text-muted-foreground" />
+                      <span>{mod.label}</span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
           <DialogFooter className="flex-col sm:flex-row gap-2">
             <Button variant="outline" onClick={() => setIsCreateOpen(false)}>Cancelar</Button>
@@ -445,6 +519,25 @@ function UsersTab() {
                 </SelectContent>
               </Select>
             </div>
+            {formData.role === "staff" && (
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <Label>Modulos Permitidos</Label>
+                  <Button type="button" variant="ghost" size="sm" className="h-6 text-[10px] px-2" onClick={selectAllModules} data-testid="button-toggle-all-modules-edit">
+                    {formData.allowedModules.length === MODULE_OPTIONS.length ? "Desmarcar Todos" : "Todos os Modulos"}
+                  </Button>
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  {MODULE_OPTIONS.map(mod => (
+                    <label key={mod.value} className={cn("flex items-center gap-2 border rounded-md p-2 cursor-pointer transition-colors text-sm", formData.allowedModules.includes(mod.value) ? "bg-primary/5 border-primary/30" : "hover:bg-muted/50")} data-testid={`checkbox-module-${mod.value}-edit`}>
+                      <input type="checkbox" className="accent-primary" checked={formData.allowedModules.includes(mod.value)} onChange={() => toggleModule(mod.value)} />
+                      <mod.icon className="w-3.5 h-3.5 text-muted-foreground" />
+                      <span>{mod.label}</span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
           <DialogFooter className="flex-col sm:flex-row gap-2">
             <Button variant="outline" onClick={() => setEditingUser(null)}>Cancelar</Button>

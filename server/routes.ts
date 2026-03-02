@@ -1,7 +1,7 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { requireAuth, requireAdmin } from "./auth";
+import { requireAuth, requireAdmin, requireModule } from "./auth";
 import { db } from "./db";
 import { sql, gte, eq } from "drizzle-orm";
 import {
@@ -129,43 +129,43 @@ export async function registerRoutes(
     res.status(201).json(payment);
   });
 
-  app.get("/api/payments/daily-summary", async (req, res) => {
+  app.get("/api/payments/daily-summary", requireModule("closing"), async (req, res) => {
     const date = (req.query.date as string) || new Date().toISOString().split("T")[0];
     const summary = await storage.getDailySalesSummary(date);
     res.json(summary);
   });
 
-  app.get("/api/customers", async (_req, res) => {
+  app.get("/api/customers", requireModule("customers"), async (_req, res) => {
     const custs = await storage.getCustomers();
     res.json(custs);
   });
 
-  app.post("/api/customers", async (req, res) => {
+  app.post("/api/customers", requireModule("customers"), async (req, res) => {
     const parsed = insertCustomerSchema.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ message: parsed.error.message });
     const customer = await storage.createCustomer(parsed.data);
     res.status(201).json(customer);
   });
 
-  app.patch("/api/customers/:id", async (req, res) => {
+  app.patch("/api/customers/:id", requireModule("customers"), async (req, res) => {
     const customer = await storage.updateCustomer(req.params.id, req.body);
     if (!customer) return res.status(404).json({ message: "Customer not found" });
     res.json(customer);
   });
 
-  app.get("/api/categories", async (_req, res) => {
+  app.get("/api/categories", requireModule("inventory"), async (_req, res) => {
     const cats = await storage.getCategories();
     res.json(cats);
   });
 
-  app.post("/api/categories", async (req, res) => {
+  app.post("/api/categories", requireModule("inventory"), async (req, res) => {
     const parsed = insertCategorySchema.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ message: parsed.error.message });
     const category = await storage.createCategory(parsed.data);
     res.status(201).json(category);
   });
 
-  app.patch("/api/categories/:id", async (req, res) => {
+  app.patch("/api/categories/:id", requireModule("inventory"), async (req, res) => {
     const { name, type, description, color, sortOrder, active } = req.body;
     const updateData: any = {};
     if (name !== undefined) updateData.name = name;
@@ -180,18 +180,18 @@ export async function registerRoutes(
     res.json(category);
   });
 
-  app.delete("/api/categories/:id", async (req, res) => {
+  app.delete("/api/categories/:id", requireModule("inventory"), async (req, res) => {
     await storage.deleteCategory(req.params.id);
     await storage.createActivityLog({ action: "DELETE", entity: "category", entityId: req.params.id });
     res.status(204).send();
   });
 
-  app.get("/api/suppliers", async (_req, res) => {
+  app.get("/api/suppliers", requireModule("inventory"), async (_req, res) => {
     const sups = await storage.getSuppliers();
     res.json(sups);
   });
 
-  app.post("/api/suppliers", async (req, res) => {
+  app.post("/api/suppliers", requireModule("inventory"), async (req, res) => {
     const parsed = insertSupplierSchema.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ message: parsed.error.message });
     const supplier = await storage.createSupplier(parsed.data);
@@ -199,7 +199,7 @@ export async function registerRoutes(
     res.status(201).json(supplier);
   });
 
-  app.patch("/api/suppliers/:id", async (req, res) => {
+  app.patch("/api/suppliers/:id", requireModule("inventory"), async (req, res) => {
     const { name, phone, email, cnpj, notes, active } = req.body;
     const updateData: any = {};
     if (name !== undefined) updateData.name = name;
@@ -214,26 +214,26 @@ export async function registerRoutes(
     res.json(supplier);
   });
 
-  app.delete("/api/suppliers/:id", async (req, res) => {
+  app.delete("/api/suppliers/:id", requireModule("inventory"), async (req, res) => {
     await storage.updateSupplier(req.params.id, { active: false });
     await storage.createActivityLog({ action: "DELETE", entity: "supplier", entityId: req.params.id });
     res.status(204).send();
   });
 
-  app.get("/api/inventory/reports", async (req, res) => {
+  app.get("/api/inventory/reports", requireModule("inventory"), async (req, res) => {
     const startDate = (req.query.startDate as string) || new Date().toISOString().split("T")[0];
     const endDate = (req.query.endDate as string) || new Date().toISOString().split("T")[0];
     const report = await storage.getInventoryReport(startDate, endDate);
     res.json(report);
   });
 
-  app.get("/api/stock-movements", async (req, res) => {
+  app.get("/api/stock-movements", requireModule("inventory"), async (req, res) => {
     const productId = req.query.productId as string | undefined;
     const movements = await storage.getStockMovements(productId);
     res.json(movements);
   });
 
-  app.post("/api/stock-movements", async (req, res) => {
+  app.post("/api/stock-movements", requireModule("inventory"), async (req, res) => {
     const parsed = insertStockMovementSchema.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ message: parsed.error.message });
     const movement = await storage.createStockMovement(parsed.data);
@@ -252,48 +252,48 @@ export async function registerRoutes(
     res.json(logs);
   });
 
-  app.get("/api/dishes", async (_req, res) => {
+  app.get("/api/dishes", requireModule("kitchen"), async (_req, res) => {
     const allDishes = await storage.getDishes();
     res.json(allDishes);
   });
 
-  app.post("/api/dishes", async (req, res) => {
+  app.post("/api/dishes", requireModule("kitchen"), async (req, res) => {
     const parsed = insertDishSchema.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ message: parsed.error.message });
     const dish = await storage.createDish(parsed.data);
     res.status(201).json(dish);
   });
 
-  app.patch("/api/dishes/:id", async (req, res) => {
+  app.patch("/api/dishes/:id", requireModule("kitchen"), async (req, res) => {
     const dish = await storage.updateDish(req.params.id, req.body);
     if (!dish) return res.status(404).json({ message: "Dish not found" });
     res.json(dish);
   });
 
-  app.delete("/api/dishes/:id", async (req, res) => {
+  app.delete("/api/dishes/:id", requireModule("kitchen"), async (req, res) => {
     await storage.deleteDish(req.params.id);
     res.status(204).send();
   });
 
-  app.get("/api/daily-menus", async (_req, res) => {
+  app.get("/api/daily-menus", requireModule("kitchen"), async (_req, res) => {
     const menus = await storage.getDailyMenus();
     res.json(menus);
   });
 
-  app.get("/api/daily-menus/:date", async (req, res) => {
+  app.get("/api/daily-menus/:date", requireModule("kitchen"), async (req, res) => {
     const menu = await storage.getDailyMenuByDate(req.params.date);
     if (!menu) return res.status(404).json({ message: "No menu for this date" });
     res.json(menu);
   });
 
-  app.post("/api/daily-menus", async (req, res) => {
+  app.post("/api/daily-menus", requireModule("kitchen"), async (req, res) => {
     const parsed = insertDailyMenuSchema.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ message: parsed.error.message });
     const menu = await storage.createDailyMenu(parsed.data);
     res.status(201).json(menu);
   });
 
-  app.patch("/api/daily-menus/:id", async (req, res) => {
+  app.patch("/api/daily-menus/:id", requireModule("kitchen"), async (req, res) => {
     const menu = await storage.updateDailyMenu(req.params.id, req.body);
     if (!menu) return res.status(404).json({ message: "Menu not found" });
     res.json(menu);
@@ -329,12 +329,13 @@ export async function registerRoutes(
   });
 
   app.patch("/api/users/:id", requireAdmin, async (req, res) => {
-    const { password, displayName, role, active } = req.body;
+    const { password, displayName, role, active, allowedModules } = req.body;
     const updateData: any = {};
 
     if (displayName !== undefined) updateData.displayName = displayName;
     if (role !== undefined && (role === "admin" || role === "staff")) updateData.role = role;
     if (active !== undefined) updateData.active = !!active;
+    if (allowedModules !== undefined && Array.isArray(allowedModules)) updateData.allowedModules = allowedModules;
 
     if (password && typeof password === "string" && password.trim()) {
       const bcrypt = await import("bcryptjs");
@@ -357,7 +358,7 @@ export async function registerRoutes(
       action: "UPDATE_USER",
       entity: "user",
       entityId: user.id,
-      details: `Atualizou usuário ${user.username}${active !== undefined ? ` (active: ${active})` : ''}`,
+      details: `Atualizou usuário ${user.username}${active !== undefined ? ` (active: ${active})` : ''}${allowedModules !== undefined ? ` (módulos: ${allowedModules.join(', ') || 'nenhum'})` : ''}`,
       userId: (req.user as any)?.id,
     });
 

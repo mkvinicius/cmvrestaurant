@@ -1,6 +1,6 @@
 import { Link, useLocation } from "wouter";
 import { useAppStore } from "@/lib/store";
-import { useAuth } from "@/hooks/use-auth";
+import { useAuth, hasModuleAccess } from "@/hooks/use-auth";
 import { cn } from "@/lib/utils";
 import { Wifi, WifiOff, RefreshCw, LayoutGrid, Monitor, Scale, Package, ChefHat, Users, BarChart3, Menu, X, LogOut, UserCircle, Shield } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -37,16 +37,20 @@ export function Layout({ children }: { children: React.ReactNode }) {
     setMobileMenuOpen(false);
   }, [location]);
 
-  const navItems = [
-    { href: "/", label: "Terminal", icon: LayoutGrid },
-    { href: "/cashier", label: "Caixa", icon: Monitor },
-    { href: "/scale", label: "Balança", icon: Scale },
-    { href: "/inventory", label: "Estoque", icon: Package },
-    { href: "/kitchen", label: "Cozinha", icon: ChefHat },
-    { href: "/customers", label: "Clientes", icon: Users },
-    { href: "/closing", label: "Fechamento", icon: BarChart3 },
-    ...(user?.role === "admin" ? [{ href: "/admin", label: "Admin", icon: Shield }] : []),
+  const allNavItems = [
+    { href: "/", label: "Terminal", icon: LayoutGrid, module: null },
+    { href: "/cashier", label: "Caixa", icon: Monitor, module: "cashier" },
+    { href: "/scale", label: "Balança", icon: Scale, module: "scale" },
+    { href: "/inventory", label: "Estoque", icon: Package, module: "inventory" },
+    { href: "/kitchen", label: "Cozinha", icon: ChefHat, module: "kitchen" },
+    { href: "/customers", label: "Clientes", icon: Users, module: "customers" },
+    { href: "/closing", label: "Fechamento", icon: BarChart3, module: "closing" },
+    ...(user?.role === "admin" ? [{ href: "/admin", label: "Admin", icon: Shield, module: null }] : []),
   ];
+
+  const navItems = allNavItems.filter(item =>
+    item.module === null || hasModuleAccess(user, item.module)
+  );
 
   return (
     <div className="min-h-screen bg-background font-sans text-foreground flex flex-col">

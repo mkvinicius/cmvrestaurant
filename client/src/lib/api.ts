@@ -141,6 +141,7 @@ export interface AdminUser {
   username: string;
   displayName: string;
   role: "admin" | "staff";
+  allowedModules: string[];
   active: boolean;
   createdAt: string;
 }
@@ -294,12 +295,12 @@ export const api = {
     return res.json();
   },
 
-  async createUser(data: { username: string; password: string; displayName: string; role: "admin" | "staff" }): Promise<AdminUser> {
+  async createUser(data: { username: string; password: string; displayName: string; role: "admin" | "staff"; allowedModules?: string[] }): Promise<AdminUser> {
     const res = await apiRequest("POST", "/api/users", data);
     return res.json();
   },
 
-  async updateUser(id: string, data: Partial<{ username: string; password: string; displayName: string; role: "admin" | "staff"; active: boolean }>): Promise<AdminUser> {
+  async updateUser(id: string, data: Partial<{ username: string; password: string; displayName: string; role: "admin" | "staff"; active: boolean; allowedModules: string[] }>): Promise<AdminUser> {
     const res = await apiRequest("PATCH", `/api/users/${id}`, data);
     return res.json();
   },

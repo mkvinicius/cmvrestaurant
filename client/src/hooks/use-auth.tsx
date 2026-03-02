@@ -8,7 +8,14 @@ interface AuthUser {
   username: string;
   displayName: string;
   role: "admin" | "staff";
+  allowedModules: string[];
   active: boolean;
+}
+
+export function hasModuleAccess(user: AuthUser | null, moduleName: string): boolean {
+  if (!user) return false;
+  if (user.role === "admin") return true;
+  return user.allowedModules.includes(moduleName);
 }
 
 interface AuthContextType {

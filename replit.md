@@ -56,9 +56,16 @@ stock_movements, activity_logs, dishes, daily_menus, sync_events
   - Session stored in PostgreSQL (user_sessions table, auto-created)
   - Cookie secure flag enabled in production
   - Frontend: AuthProvider context, ProtectedRouter redirects to LoginPage if unauthenticated
-- **Admin Panel**: System stats, user CRUD (create/edit/toggle active), activity logs with search/filter
+- **Module Permissions**: Granular per-user module access control
+  - Modules: cashier, scale, inventory, kitchen, customers, closing (defined in ALL_MODULES)
+  - `users.allowedModules` TEXT[] column — admin role bypasses checks (has all modules)
+  - Backend: `requireModule(name)` middleware on module-specific API routes (inventory, customers, kitchen, closing, suppliers, categories)
+  - Frontend: `hasModuleAccess(user, module)` helper used in Layout (nav filtering), App.tsx (ProtectedModule route blocking with AccessDenied page), Dashboard (card filtering)
+  - Products/orders/payments routes are NOT module-protected (shared across cashier+scale+inventory)
+  - Admin page: module checkbox grid in create/edit user dialogs, module badges in user table
+- **Admin Panel**: System stats, user CRUD (create/edit/toggle active/set modules), activity logs with search/filter
   - Admin-only routes: GET/POST /users, PATCH /users/:id, GET /admin/stats, GET /activity-logs
-  - User update validates/whitelists fields (displayName, role, active, password)
+  - User update validates/whitelists fields (displayName, role, active, password, allowedModules)
   - Self-deactivation prevention
 - **Offline-first**: Real navigator.onLine detection, sync queue for pending actions
 - **Keyboard-only POS**: Enter to submit, F2/F3/F4 for payment methods, *1/*2 for drinks

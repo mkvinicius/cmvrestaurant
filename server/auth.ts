@@ -15,6 +15,7 @@ declare global {
       username: string;
       displayName: string;
       role: "admin" | "staff";
+      allowedModules: string[];
       active: boolean;
     }
   }
@@ -64,6 +65,7 @@ export function setupAuth(app: Express): void {
           username: user.username,
           displayName: user.displayName,
           role: user.role,
+          allowedModules: user.allowedModules || [],
           active: user.active,
         });
       } catch (err) {
@@ -85,6 +87,7 @@ export function setupAuth(app: Express): void {
         username: user.username,
         displayName: user.displayName,
         role: user.role,
+        allowedModules: user.allowedModules || [],
         active: user.active,
       });
     } catch (err) {
@@ -139,6 +142,21 @@ export const requireAdmin: RequestHandler = (req, res, next) => {
   }
   next();
 };
+
+export function requireModule(moduleName: string): RequestHandler {
+  return (req, res, next) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "Autenticação necessária" });
+    }
+    const user = req.user as Express.User;
+    if (user.role === "admin") return next();
+    const modules = user.allowedModules || [];
+    if (modules.length === 0 || !modules.includes(moduleName)) {
+      return res.status(403).json({ message: "Você não tem permissão para acessar este módulo" });
+    }
+    next();
+  };
+}
 
 export async function seedInitialData(): Promise<void> {
   const existingUser = await storage.getUserByUsername("admin");

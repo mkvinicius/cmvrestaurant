@@ -10,12 +10,16 @@ export const orderStatusEnum = pgEnum("order_status", ["OPEN", "READY_TO_PAY", "
 export const paymentMethodEnum = pgEnum("payment_method", ["CASH", "CREDIT", "PIX"]);
 export const stockMovementTypeEnum = pgEnum("stock_movement_type", ["IN", "OUT", "ADJUSTMENT"]);
 
+export const ALL_MODULES = ["cashier", "scale", "inventory", "kitchen", "customers", "closing"] as const;
+export type AppModule = typeof ALL_MODULES[number];
+
 export const users = pgTable("users", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   username: text("username").notNull().unique(),
   password: text("password").notNull(),
   displayName: text("display_name").notNull().default(""),
   role: roleEnum("role").notNull().default("staff"),
+  allowedModules: text("allowed_modules").array().notNull().default(sql`'{}'::text[]`),
   active: boolean("active").notNull().default(true),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
@@ -152,6 +156,7 @@ export const insertUserSchema = createInsertSchema(users).pick({
   password: true,
   displayName: true,
   role: true,
+  allowedModules: true,
 });
 
 export const insertProductSchema = createInsertSchema(products).pick({
