@@ -19,7 +19,6 @@ export default function Kitchen() {
   const [dishSearch, setDishSearch] = useState("");
   const [selectedDate, setSelectedDate] = useState(new Date().toISOString().split("T")[0]);
   
-  // Dishes CRUD State
   const [isDishDialogOpen, setIsDishDialogOpen] = useState(false);
   const [editingDish, setEditingDish] = useState<Dish | null>(null);
   const [dishFormData, setDishFormData] = useState({
@@ -28,7 +27,6 @@ export default function Kitchen() {
     category: "",
   });
 
-  // Queries
   const { data: dishes = [], isLoading: isLoadingDishes } = useQuery({
     queryKey: ["/api/dishes"],
     queryFn: api.getDishes,
@@ -39,13 +37,12 @@ export default function Kitchen() {
     queryFn: api.getDailyMenus,
   });
 
-  // Mutations
   const createDishMutation = useMutation({
     mutationFn: api.createDish,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/dishes"] });
       setIsDishDialogOpen(false);
-      toast({ title: "Dish created" });
+      toast({ title: "Prato criado com sucesso" });
     },
   });
 
@@ -54,7 +51,7 @@ export default function Kitchen() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/dishes"] });
       setIsDishDialogOpen(false);
-      toast({ title: "Dish updated" });
+      toast({ title: "Prato atualizado com sucesso" });
     },
   });
 
@@ -62,7 +59,7 @@ export default function Kitchen() {
     mutationFn: api.deleteDish,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/dishes"] });
-      toast({ title: "Dish deleted" });
+      toast({ title: "Prato removido com sucesso" });
     },
   });
 
@@ -70,7 +67,7 @@ export default function Kitchen() {
     mutationFn: api.createDailyMenu,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/daily-menus"] });
-      toast({ title: "Menu saved" });
+      toast({ title: "Cardápio salvo com sucesso" });
     },
   });
 
@@ -78,11 +75,10 @@ export default function Kitchen() {
     mutationFn: ({ id, data }: { id: string; data: Partial<DailyMenu> }) => api.updateDailyMenu(id, data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/daily-menus"] });
-      toast({ title: "Menu updated" });
+      toast({ title: "Cardápio atualizado com sucesso" });
     },
   });
 
-  // Computed
   const filteredDishes = useMemo(() => {
     return dishes.filter(d => 
       d.name.toLowerCase().includes(dishSearch.toLowerCase()) ||
@@ -104,7 +100,6 @@ export default function Kitchen() {
     }
   }, [currentMenu]);
 
-  // Handlers
   const handleOpenCreateDish = () => {
     setEditingDish(null);
     setDishFormData({ name: "", description: "", category: "" });
@@ -123,7 +118,7 @@ export default function Kitchen() {
 
   const handleSaveDish = () => {
     if (!dishFormData.name) {
-      toast({ variant: "destructive", title: "Name is required" });
+      toast({ variant: "destructive", title: "Nome é obrigatório" });
       return;
     }
 
@@ -160,27 +155,27 @@ export default function Kitchen() {
     <Layout>
       <div className="p-3 md:p-6 h-full flex flex-col">
         <div className="flex justify-between items-center mb-3 md:mb-6">
-          <h1 className="text-xl md:text-3xl font-bold tracking-tight">Kitchen & Menu</h1>
+          <h1 className="text-xl md:text-3xl font-bold tracking-tight" data-testid="text-page-title">Cozinha & Cardápio</h1>
         </div>
 
         <Tabs defaultValue="dishes" className="flex-1 flex flex-col overflow-hidden">
           <TabsList className="grid w-full sm:w-[400px] grid-cols-2 mb-3 md:mb-6">
-            <TabsTrigger value="dishes" className="text-sm md:text-base" data-testid="tab-dishes">Dishes</TabsTrigger>
-            <TabsTrigger value="daily-menu" className="text-sm md:text-base" data-testid="tab-daily-menu">Daily Menu</TabsTrigger>
+            <TabsTrigger value="dishes" className="text-sm md:text-base" data-testid="tab-dishes">Pratos</TabsTrigger>
+            <TabsTrigger value="daily-menu" className="text-sm md:text-base" data-testid="tab-daily-menu">Cardápio do Dia</TabsTrigger>
           </TabsList>
 
           <TabsContent value="dishes" className="flex-1 flex flex-col overflow-hidden m-0">
             <Card className="flex-1 flex flex-col overflow-hidden">
               <CardHeader className="flex flex-col sm:flex-row items-start sm:items-center justify-between space-y-3 sm:space-y-0 p-3 md:p-6">
                 <div>
-                  <CardTitle className="text-base md:text-lg">Dishes Registry</CardTitle>
-                  <CardDescription className="text-xs md:text-sm">Manage all dishes available in the system.</CardDescription>
+                  <CardTitle className="text-base md:text-lg">Cadastro de Pratos</CardTitle>
+                  <CardDescription className="text-xs md:text-sm">Gerencie todos os pratos disponíveis no sistema.</CardDescription>
                 </div>
                 <div className="flex items-center gap-2 md:gap-4 w-full sm:w-auto">
                   <div className="relative flex-1 sm:w-64 sm:flex-none">
                     <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
                     <Input
-                      placeholder="Search dishes..."
+                      placeholder="Buscar pratos..."
                       className="pl-9"
                       value={dishSearch}
                       onChange={(e) => setDishSearch(e.target.value)}
@@ -189,8 +184,8 @@ export default function Kitchen() {
                   </div>
                   <Button size="sm" className="md:size-default text-sm md:text-base" onClick={handleOpenCreateDish} data-testid="button-add-dish">
                     <Plus className="w-4 h-4 mr-1 md:mr-2" />
-                    <span className="hidden sm:inline">Add Dish</span>
-                    <span className="sm:hidden">Add</span>
+                    <span className="hidden sm:inline">Adicionar Prato</span>
+                    <span className="sm:hidden">Novo</span>
                   </Button>
                 </div>
               </CardHeader>
@@ -219,13 +214,13 @@ export default function Kitchen() {
                             </div>
                           </div>
                           <p className="text-xs md:text-sm text-muted-foreground line-clamp-2">
-                            {dish.description || "No description provided."}
+                            {dish.description || "Sem descrição."}
                           </p>
                         </div>
                       ))}
                       {filteredDishes.length === 0 && (
                         <div className="col-span-full text-center py-10 md:py-20 text-muted-foreground text-sm md:text-base">
-                          No dishes found.
+                          Nenhum prato encontrado.
                         </div>
                       )}
                     </div>
@@ -241,7 +236,7 @@ export default function Kitchen() {
                 <CardHeader className="p-3 md:p-6">
                   <CardTitle className="flex items-center gap-2 text-base md:text-lg">
                     <Calendar className="w-4 h-4 md:w-5 md:h-5 text-primary" />
-                    Select Date
+                    Selecionar Data
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="p-3 md:p-6 pt-0 md:pt-0">
@@ -255,7 +250,7 @@ export default function Kitchen() {
                   <div className="space-y-3 md:space-y-4">
                     <div className="p-3 md:p-4 bg-muted/50 rounded-lg border border-dashed">
                       <p className="text-xs md:text-sm font-medium text-center">
-                        {currentMenu ? "Menu exists for this date." : "No menu set for this date."}
+                        {currentMenu ? "Cardápio definido para esta data." : "Nenhum cardápio definido para esta data."}
                       </p>
                     </div>
                     <Button 
@@ -265,7 +260,7 @@ export default function Kitchen() {
                       data-testid="button-save-menu"
                     >
                       <Save className="w-4 h-4 md:w-5 md:h-5 mr-2" />
-                      Save Menu
+                      Salvar Cardápio
                     </Button>
                   </div>
                 </CardContent>
@@ -277,12 +272,12 @@ export default function Kitchen() {
                     <div>
                       <CardTitle className="flex items-center gap-2 text-base md:text-lg">
                         <Utensils className="w-4 h-4 md:w-5 md:h-5 text-primary" />
-                        Dishes Selection
+                        Seleção de Pratos
                       </CardTitle>
-                      <CardDescription className="text-xs md:text-sm">Select the dishes to include in the menu for {selectedDate}.</CardDescription>
+                      <CardDescription className="text-xs md:text-sm">Selecione os pratos para incluir no cardápio de {selectedDate}.</CardDescription>
                     </div>
                     <Badge variant="outline" className="text-sm md:text-lg px-2 md:px-3 py-0.5 md:py-1">
-                      {selectedDishIds.length} Selected
+                      {selectedDishIds.length} {selectedDishIds.length === 1 ? "selecionado" : "selecionados"}
                     </Badge>
                   </div>
                 </CardHeader>
@@ -323,47 +318,46 @@ export default function Kitchen() {
           </TabsContent>
         </Tabs>
 
-        {/* Dish Create/Edit Dialog */}
         <Dialog open={isDishDialogOpen} onOpenChange={setIsDishDialogOpen}>
           <DialogContent className="max-w-[95vw] sm:max-w-lg">
             <DialogHeader>
-              <DialogTitle className="text-base md:text-lg">{editingDish ? "Edit Dish" : "Add New Dish"}</DialogTitle>
+              <DialogTitle className="text-base md:text-lg">{editingDish ? "Editar Prato" : "Novo Prato"}</DialogTitle>
               <DialogDescription className="text-xs md:text-sm">
-                Fill in the details for the dish.
+                Preencha os dados do prato.
               </DialogDescription>
             </DialogHeader>
             <div className="space-y-3 md:space-y-4 py-3 md:py-4">
               <div className="space-y-1.5 md:space-y-2">
-                <label className="text-xs md:text-sm font-medium">Name</label>
+                <label className="text-xs md:text-sm font-medium">Nome</label>
                 <Input
                   value={dishFormData.name}
                   onChange={(e) => setDishFormData({ ...dishFormData, name: e.target.value })}
-                  placeholder="e.g. Grilled Chicken"
+                  placeholder="Ex: Frango Grelhado"
                   data-testid="input-dish-name"
                 />
               </div>
               <div className="space-y-1.5 md:space-y-2">
-                <label className="text-xs md:text-sm font-medium">Category</label>
+                <label className="text-xs md:text-sm font-medium">Categoria</label>
                 <Input
                   value={dishFormData.category}
                   onChange={(e) => setDishFormData({ ...dishFormData, category: e.target.value })}
-                  placeholder="e.g. Main Course, Salad, Pasta"
+                  placeholder="Ex: Prato Principal, Salada, Massa"
                   data-testid="input-dish-category"
                 />
               </div>
               <div className="space-y-1.5 md:space-y-2">
-                <label className="text-xs md:text-sm font-medium">Description</label>
+                <label className="text-xs md:text-sm font-medium">Descrição</label>
                 <Input
                   value={dishFormData.description}
                   onChange={(e) => setDishFormData({ ...dishFormData, description: e.target.value })}
-                  placeholder="Brief description of the dish"
+                  placeholder="Breve descrição do prato"
                   data-testid="input-dish-description"
                 />
               </div>
             </div>
             <DialogFooter className="flex-col sm:flex-row gap-2 sm:gap-0">
-              <Button variant="outline" size="sm" className="md:size-default text-sm md:text-base" onClick={() => setIsDishDialogOpen(false)} data-testid="button-cancel-dish">Cancel</Button>
-              <Button size="sm" className="md:size-default text-sm md:text-base" onClick={handleSaveDish} data-testid="button-save-dish">Save Dish</Button>
+              <Button variant="outline" size="sm" className="md:size-default text-sm md:text-base" onClick={() => setIsDishDialogOpen(false)} data-testid="button-cancel-dish">Cancelar</Button>
+              <Button size="sm" className="md:size-default text-sm md:text-base" onClick={handleSaveDish} data-testid="button-save-dish">Salvar Prato</Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>

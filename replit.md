@@ -16,18 +16,22 @@ Full-stack restaurant management system built with React + Express + PostgreSQL.
 shared/schema.ts       - Drizzle schema (all tables + types)
 server/
   index.ts             - Express server entry point
+  auth.ts              - Passport.js auth, session config, seed data
   db.ts                - Database connection (Drizzle + pg Pool)
   storage.ts           - DatabaseStorage class (all CRUD operations)
   routes.ts            - REST API endpoints (/api/*)
 client/src/
   lib/
-    api.ts             - Frontend API helper + TypeScript types
+    api.ts             - Frontend API helper + TypeScript types (all fetch use credentials)
     store.ts           - Zustand store (station, online/offline, sync queue)
     queryClient.ts     - TanStack Query client setup
+  hooks/
+    use-auth.tsx       - AuthProvider context + useAuth hook
   components/
-    layout.tsx         - Main layout with nav, online status, sync indicator
+    layout.tsx         - Main layout with nav, online status, sync indicator, admin link
     ui/                - shadcn/ui components
   pages/
+    login.tsx          - Login page
     dashboard.tsx      - Terminal selection + module navigation
     cashier.tsx        - POS cashier (order queue, payment with change calc, receipt)
     scale.tsx          - Scale terminal (weight input, keyboard-only, beverage shortcuts)
@@ -35,6 +39,8 @@ client/src/
     kitchen.tsx        - Dish management + daily menu planner
     customers.tsx      - Customer registration + management
     closing.tsx        - Daily sales summary by payment method
+    admin.tsx          - Admin panel (stats, user management, activity logs)
+    not-found.tsx      - 404 page
 ```
 
 ## Database Tables
@@ -45,10 +51,15 @@ stock_movements, activity_logs, dishes, daily_menus, sync_events
 ## Key Features
 
 - **Authentication**: Session-based login with Passport.js + bcryptjs, master user (admin/admin123)
-  - All /api/* routes protected (except /api/auth/* and /api/seed)
+  - All /api/* routes protected (except /api/auth/*)
   - Role-based: admin / staff
   - Session stored in PostgreSQL (user_sessions table, auto-created)
+  - Cookie secure flag enabled in production
   - Frontend: AuthProvider context, ProtectedRouter redirects to LoginPage if unauthenticated
+- **Admin Panel**: System stats, user CRUD (create/edit/toggle active), activity logs with search/filter
+  - Admin-only routes: GET/POST /users, PATCH /users/:id, GET /admin/stats, GET /activity-logs
+  - User update validates/whitelists fields (displayName, role, active, password)
+  - Self-deactivation prevention
 - **Offline-first**: Real navigator.onLine detection, sync queue for pending actions
 - **Keyboard-only POS**: Enter to submit, F2/F3/F4 for payment methods, *1/*2 for drinks
 - **Cash change calc**: Cashier calculates troco automatically
@@ -57,6 +68,7 @@ stock_movements, activity_logs, dishes, daily_menus, sync_events
 - **Inventory**: Full product CRUD + stock IN/OUT/ADJUSTMENT movements
 - **Kitchen**: Dish management + daily menu builder
 - **Daily Closing**: Sales summary grouped by payment method
+- **Seed**: Initial data (admin user + 5 products) created automatically on first startup
 
 ## Commands
 
@@ -70,6 +82,7 @@ All prefixed with `/api/`:
 - Auth: POST /auth/login, POST /auth/logout, GET /auth/me (public routes)
 - Users (admin only): GET/POST /users, PATCH /users/:id
 - Admin Stats: GET /admin/stats (admin only)
+- Activity Logs: GET /activity-logs (admin only)
 - Products: GET/POST /products, PATCH/DELETE /products/:id
 - Orders: GET /orders, GET /orders/active, POST /orders, PATCH /orders/:id
 - Order Items: POST /orders/:id/items, GET /orders/:id/items
@@ -78,8 +91,6 @@ All prefixed with `/api/`:
 - Dishes: GET/POST /dishes, PATCH/DELETE /dishes/:id
 - Daily Menus: GET /daily-menus, POST /daily-menus, PATCH /daily-menus/:id
 - Stock: GET/POST /stock-movements
-- Activity Logs: GET /activity-logs
-- Seed: POST /seed (initial product data)
 
 ## Design
 

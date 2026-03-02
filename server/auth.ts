@@ -30,13 +30,13 @@ export function setupAuth(app: Express): void {
       tableName: "user_sessions",
       createTableIfMissing: true,
     }),
-    secret: process.env.SESSION_SECRET || "restaurantos-secret-key-change-in-production",
+    secret: process.env.SESSION_SECRET || "restaurantos-secret-" + (process.env.REPL_ID || "dev"),
     resave: false,
     saveUninitialized: false,
     cookie: {
       maxAge: 24 * 60 * 60 * 1000,
       httpOnly: true,
-      secure: false,
+      secure: process.env.NODE_ENV === "production",
       sameSite: "lax",
     },
   });
@@ -140,16 +140,31 @@ export const requireAdmin: RequestHandler = (req, res, next) => {
   next();
 };
 
-export async function seedMasterUser(): Promise<void> {
-  const existing = await storage.getUserByUsername("admin");
-  if (existing) return;
+export async function seedInitialData(): Promise<void> {
+  const existingUser = await storage.getUserByUsername("admin");
+  if (!existingUser) {
+    const hashedPassword = await bcrypt.hash("admin123", 10);
+    await storage.createUser({
+      username: "admin",
+      password: hashedPassword,
+      displayName: "Administrador",
+      role: "admin",
+    });
+    console.log("Usuário admin criado: admin / admin123");
+  }
 
-  const hashedPassword = await bcrypt.hash("admin123", 10);
-  await storage.createUser({
-    username: "admin",
-    password: hashedPassword,
-    displayName: "Administrador",
-    role: "admin",
-  });
-  console.log("Master admin user created: admin / admin123");
+  const existingProducts = await storage.getProducts();
+  if (existingProducts.length === 0) {
+    const seedProducts = [
+      { code: "101", name: "Buffet (Dia de Semana)", price: "69.90", unit: "KG" as const, category: "BUFFET" as const },
+      { code: "102", name: "Buffet (Fim de Semana)", price: "89.90", unit: "KG" as const, category: "BUFFET" as const },
+      { code: "201", name: "Coca-Cola 350ml", price: "6.00", unit: "UN" as const, category: "DRINK" as const },
+      { code: "202", name: "Suco de Laranja", price: "8.50", unit: "UN" as const, category: "DRINK" as const },
+      { code: "301", name: "Fatia de Pudim", price: "12.00", unit: "UN" as const, category: "DESSERT" as const },
+    ];
+    for (const p of seedProducts) {
+      await storage.createProduct(p);
+    }
+    console.log(`${seedProducts.length} produtos iniciais criados`);
+  }
 }

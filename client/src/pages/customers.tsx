@@ -28,29 +28,22 @@ export default function CustomersPage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/customers"] });
       setIsAddOpen(false);
-      toast({ title: "Success", description: "Customer created successfully" });
+      toast({ title: "Cliente criado com sucesso" });
     },
     onError: (error: Error) => {
-      toast({ title: "Error", description: error.message, variant: "destructive" });
+      toast({ title: "Erro", description: error.message, variant: "destructive" });
     },
   });
-
-  // Since api.ts doesn't have updateCustomer, I'll check if I should add it or if it's missing
-  // Looking at api.ts, it has updateProduct and updateOrder but not updateCustomer.
-  // Wait, I should probably check if I can add it to api.ts or just use apiRequest directly if needed.
-  // Actually, the task says "Use the api helper from client/src/lib/api.ts for all API calls (getCustomers, createCustomer)".
-  // It also says "Have edit functionality for each customer". 
-  // I might need to add updateCustomer to api.ts.
 
   const updateMutation = useMutation({
     mutationFn: ({ id, data }: { id: string; data: Partial<Customer> }) => api.updateCustomer(id, data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/customers"] });
       setEditingCustomer(null);
-      toast({ title: "Success", description: "Customer updated successfully" });
+      toast({ title: "Cliente atualizado com sucesso" });
     },
     onError: (error: Error) => {
-      toast({ title: "Error", description: error.message, variant: "destructive" });
+      toast({ title: "Erro", description: error.message, variant: "destructive" });
     },
   });
 
@@ -83,37 +76,37 @@ export default function CustomersPage() {
       <div className="p-3 md:p-6 h-full flex flex-col gap-4 md:gap-6">
         <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3">
           <div>
-            <h1 className="text-xl sm:text-2xl md:text-3xl font-bold tracking-tight">Customers</h1>
-            <p className="text-xs sm:text-sm text-muted-foreground">Manage your customer database and loyalty programs.</p>
+            <h1 className="text-xl sm:text-2xl md:text-3xl font-bold tracking-tight" data-testid="text-page-title">Clientes</h1>
+            <p className="text-xs sm:text-sm text-muted-foreground">Gerencie sua base de clientes e programas de fidelidade.</p>
           </div>
           <Dialog open={isAddOpen} onOpenChange={setIsAddOpen}>
             <DialogTrigger asChild>
               <Button data-testid="button-add-customer" className="gap-2 w-full sm:w-auto">
                 <Plus className="w-4 h-4" />
-                Add Customer
+                Adicionar Cliente
               </Button>
             </DialogTrigger>
             <DialogContent className="max-w-[95vw] sm:max-w-md">
               <DialogHeader>
-                <DialogTitle>Add New Customer</DialogTitle>
+                <DialogTitle>Novo Cliente</DialogTitle>
               </DialogHeader>
               <form onSubmit={handleAddCustomer} className="space-y-4">
                 <div className="space-y-2">
-                  <Label htmlFor="name">Name *</Label>
-                  <Input id="name" name="name" required data-testid="input-customer-name" placeholder="John Doe" />
+                  <Label htmlFor="name">Nome *</Label>
+                  <Input id="name" name="name" required data-testid="input-customer-name" placeholder="João Silva" />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="phone">Phone</Label>
-                  <Input id="phone" name="phone" data-testid="input-customer-phone" placeholder="+1 (555) 000-0000" />
+                  <Label htmlFor="phone">Telefone</Label>
+                  <Input id="phone" name="phone" data-testid="input-customer-phone" placeholder="(11) 99999-0000" />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="email">Email</Label>
-                  <Input id="email" name="email" type="email" data-testid="input-customer-email" placeholder="john@example.com" />
+                  <Label htmlFor="email">E-mail</Label>
+                  <Input id="email" name="email" type="email" data-testid="input-customer-email" placeholder="joao@exemplo.com" />
                 </div>
                 <DialogFooter>
                   <Button type="submit" disabled={createMutation.isPending} data-testid="button-submit-customer">
                     {createMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                    Save Customer
+                    Salvar Cliente
                   </Button>
                 </DialogFooter>
               </form>
@@ -167,12 +160,12 @@ export default function CustomersPage() {
                       <div className="flex flex-col gap-1">
                         <span className="text-[10px] uppercase font-bold text-muted-foreground">QR Code</span>
                         <Badge variant={customer.qrCode ? "default" : "secondary"} className="text-[10px] px-1.5 py-0">
-                          {customer.qrCode ? "ACTIVE" : "PENDING"}
+                          {customer.qrCode ? "ATIVO" : "PENDENTE"}
                         </Badge>
                       </div>
                       <div 
                         className="w-10 h-10 md:w-12 md:h-12 bg-muted rounded border-2 border-dashed flex items-center justify-center"
-                        title={`Customer ID: ${customer.id}`}
+                        title={`ID do Cliente: ${customer.id}`}
                         data-testid={`placeholder-qr-${customer.id}`}
                       >
                         <QrCode className="w-5 h-5 md:w-6 md:h-6 text-muted-foreground/50" />
@@ -185,11 +178,10 @@ export default function CustomersPage() {
           )}
         </ScrollArea>
 
-        {/* Edit Dialog */}
         <Dialog open={!!editingCustomer} onOpenChange={(open) => !open && setEditingCustomer(null)}>
           <DialogContent className="max-w-[95vw] sm:max-w-md">
             <DialogHeader>
-              <DialogTitle>Edit Customer</DialogTitle>
+              <DialogTitle>Editar Cliente</DialogTitle>
             </DialogHeader>
             {editingCustomer && (
               <form 
@@ -197,7 +189,7 @@ export default function CustomersPage() {
                 className="space-y-4"
               >
                 <div className="space-y-2">
-                  <Label htmlFor="edit-name">Name *</Label>
+                  <Label htmlFor="edit-name">Nome *</Label>
                   <Input 
                     id="edit-name" 
                     name="name" 
@@ -207,7 +199,7 @@ export default function CustomersPage() {
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="edit-phone">Phone</Label>
+                  <Label htmlFor="edit-phone">Telefone</Label>
                   <Input 
                     id="edit-phone" 
                     name="phone" 
@@ -216,7 +208,7 @@ export default function CustomersPage() {
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="edit-email">Email</Label>
+                  <Label htmlFor="edit-email">E-mail</Label>
                   <Input 
                     id="edit-email" 
                     name="email" 
@@ -228,7 +220,7 @@ export default function CustomersPage() {
                 <DialogFooter>
                   <Button type="submit" disabled={updateMutation.isPending} data-testid="button-update-customer">
                     {updateMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                    Update Customer
+                    Atualizar Cliente
                   </Button>
                 </DialogFooter>
               </form>

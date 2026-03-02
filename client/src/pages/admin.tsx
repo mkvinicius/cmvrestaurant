@@ -476,7 +476,7 @@ function LogsTab() {
 
   const usersMap = usersList.reduce((acc, u) => { acc[u.id] = u; return acc; }, {} as Record<string, AdminUser>);
 
-  const entities = [...new Set(logs.map(l => l.entity))];
+  const entities = Array.from(new Set(logs.map(l => l.entity)));
 
   const filteredLogs = logs.filter(log => {
     const matchSearch = !search || 

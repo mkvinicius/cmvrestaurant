@@ -18,10 +18,7 @@ export async function registerRoutes(
 ): Promise<Server> {
 
   app.use("/api", (req, res, next) => {
-    if (
-      req.path.startsWith("/auth/") ||
-      req.path === "/seed"
-    ) {
+    if (req.path.startsWith("/auth/")) {
       return next();
     }
     requireAuth(req, res, next);
@@ -286,11 +283,12 @@ export async function registerRoutes(
       return res.status(400).json({ message: "Nenhum campo para atualizar" });
     }
 
-    if (active === false && req.params.id === (req.user as any)?.id) {
+    const userId = req.params.id as string;
+    if (active === false && userId === (req.user as any)?.id) {
       return res.status(400).json({ message: "Não é possível desativar seu próprio usuário" });
     }
 
-    const user = await storage.updateUser(req.params.id, updateData);
+    const user = await storage.updateUser(userId, updateData);
     if (!user) return res.status(404).json({ message: "Usuário não encontrado" });
 
     await storage.createActivityLog({
@@ -324,27 +322,6 @@ export async function registerRoutes(
       todayRevenue: todayRevenue.total,
       customers: customerCount.count,
     });
-  });
-
-  app.post("/api/seed", async (_req, res) => {
-    const existingProducts = await storage.getProducts();
-    if (existingProducts.length > 0) {
-      return res.json({ message: "Already seeded", products: existingProducts.length });
-    }
-
-    const seedProducts = [
-      { code: "101", name: "Buffet (Weekday)", price: "69.90", unit: "KG" as const, category: "BUFFET" as const },
-      { code: "102", name: "Buffet (Weekend)", price: "89.90", unit: "KG" as const, category: "BUFFET" as const },
-      { code: "201", name: "Coca-Cola 350ml", price: "6.00", unit: "UN" as const, category: "DRINK" as const },
-      { code: "202", name: "Orange Juice", price: "8.50", unit: "UN" as const, category: "DRINK" as const },
-      { code: "301", name: "Pudding Slice", price: "12.00", unit: "UN" as const, category: "DESSERT" as const },
-    ];
-
-    for (const p of seedProducts) {
-      await storage.createProduct(p);
-    }
-
-    res.json({ message: "Seeded successfully", products: seedProducts.length });
   });
 
   return httpServer;

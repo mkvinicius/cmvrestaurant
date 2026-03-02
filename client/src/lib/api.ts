@@ -122,9 +122,18 @@ export interface AdminStats {
   customers: number;
 }
 
+async function fetchWithAuth(url: string): Promise<Response> {
+  const res = await fetch(url, { credentials: "include" });
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({ message: res.statusText }));
+    throw new Error(body.message || res.statusText);
+  }
+  return res;
+}
+
 export const api = {
   async getProducts(): Promise<Product[]> {
-    const res = await fetch("/api/products");
+    const res = await fetchWithAuth("/api/products");
     return res.json();
   },
 
@@ -143,17 +152,17 @@ export const api = {
   },
 
   async getActiveOrders(): Promise<Order[]> {
-    const res = await fetch("/api/orders/active");
+    const res = await fetchWithAuth("/api/orders/active");
     return res.json();
   },
 
   async getAllOrders(): Promise<Order[]> {
-    const res = await fetch("/api/orders");
+    const res = await fetchWithAuth("/api/orders");
     return res.json();
   },
 
   async getOrder(id: string): Promise<Order> {
-    const res = await fetch(`/api/orders/${id}`);
+    const res = await fetchWithAuth(`/api/orders/${id}`);
     return res.json();
   },
 
@@ -179,12 +188,12 @@ export const api = {
 
   async getDailySummary(date?: string): Promise<DailySummary[]> {
     const d = date || new Date().toISOString().split("T")[0];
-    const res = await fetch(`/api/payments/daily-summary?date=${d}`);
+    const res = await fetchWithAuth(`/api/payments/daily-summary?date=${d}`);
     return res.json();
   },
 
   async getCustomers(): Promise<Customer[]> {
-    const res = await fetch("/api/customers");
+    const res = await fetchWithAuth("/api/customers");
     return res.json();
   },
 
@@ -199,7 +208,7 @@ export const api = {
   },
 
   async getDishes(): Promise<Dish[]> {
-    const res = await fetch("/api/dishes");
+    const res = await fetchWithAuth("/api/dishes");
     return res.json();
   },
 
@@ -218,7 +227,7 @@ export const api = {
   },
 
   async getDailyMenus(): Promise<DailyMenu[]> {
-    const res = await fetch("/api/daily-menus");
+    const res = await fetchWithAuth("/api/daily-menus");
     return res.json();
   },
 
@@ -234,7 +243,7 @@ export const api = {
 
   async getStockMovements(productId?: string): Promise<StockMovement[]> {
     const url = productId ? `/api/stock-movements?productId=${productId}` : "/api/stock-movements";
-    const res = await fetch(url);
+    const res = await fetchWithAuth(url);
     return res.json();
   },
 
@@ -244,12 +253,12 @@ export const api = {
   },
 
   async getActivityLogs(limit?: number): Promise<ActivityLog[]> {
-    const res = await fetch(`/api/activity-logs?limit=${limit || 100}`, { credentials: "include" });
+    const res = await fetchWithAuth(`/api/activity-logs?limit=${limit || 100}`);
     return res.json();
   },
 
   async getUsers(): Promise<AdminUser[]> {
-    const res = await fetch("/api/users", { credentials: "include" });
+    const res = await fetchWithAuth("/api/users");
     return res.json();
   },
 
@@ -264,7 +273,7 @@ export const api = {
   },
 
   async getAdminStats(): Promise<AdminStats> {
-    const res = await fetch("/api/admin/stats", { credentials: "include" });
+    const res = await fetchWithAuth("/api/admin/stats");
     return res.json();
   },
 };
