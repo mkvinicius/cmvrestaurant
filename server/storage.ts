@@ -50,6 +50,8 @@ export interface IStorage {
   getCustomer(id: string): Promise<Customer | undefined>;
   getCustomerByPhone(phone: string): Promise<Customer | undefined>;
   getCustomerByCpf(cpf: string): Promise<Customer | undefined>;
+  getCustomerByStripeId(stripeCustomerId: string): Promise<Customer | undefined>;
+  getCustomerBySubscriptionId(subscriptionId: string): Promise<Customer | undefined>;
   createCustomer(customer: InsertCustomer): Promise<Customer>;
   updateCustomer(id: string, data: Partial<InsertCustomer>): Promise<Customer | undefined>;
 
@@ -224,6 +226,16 @@ export class DatabaseStorage implements IStorage {
 
   async getCustomerByCpf(cpf: string): Promise<Customer | undefined> {
     const [customer] = await db.select().from(customers).where(eq(customers.cpf, cpf));
+    return customer;
+  }
+
+  async getCustomerByStripeId(stripeCustomerId: string): Promise<Customer | undefined> {
+    const [customer] = await db.select().from(customers).where(eq(customers.stripeCustomerId, stripeCustomerId));
+    return customer;
+  }
+
+  async getCustomerBySubscriptionId(subscriptionId: string): Promise<Customer | undefined> {
+    const [customer] = await db.select().from(customers).where(eq(customers.stripeSubscriptionId, subscriptionId));
     return customer;
   }
 

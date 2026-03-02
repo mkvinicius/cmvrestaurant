@@ -5,7 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
 import { Toaster } from "@/components/ui/toaster";
-import { UserPlus, Search, CheckCircle2, AlertTriangle, ArrowLeft, Loader2, KeyRound } from "lucide-react";
+import { UserPlus, Search, CheckCircle2, AlertTriangle, ArrowLeft, Loader2, KeyRound, Eye, EyeOff, Upload } from "lucide-react";
 
 function formatCpf(value: string): string {
   const digits = value.replace(/\D/g, "").slice(0, 11);
@@ -33,6 +33,10 @@ export default function PortalPage() {
   const [cpf, setCpf] = useState("");
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [idDocument, setIdDocument] = useState<File | null>(null);
+  const [proofOfResidence, setProofOfResidence] = useState<File | null>(null);
 
   const [lookupPhone, setLookupPhone] = useState("");
   const [lookupCpf, setLookupCpf] = useState("");
@@ -45,6 +49,10 @@ export default function PortalPage() {
     setCpf("");
     setPhone("");
     setEmail("");
+    setPassword("");
+    setShowPassword(false);
+    setIdDocument(null);
+    setProofOfResidence(null);
     setLookupPhone("");
     setLookupCpf("");
     setLookupResult(null);
@@ -58,6 +66,10 @@ export default function PortalPage() {
     }
     if (!name.trim() || name.trim().length < 2) {
       toast({ variant: "destructive", title: "Nome e obrigatorio (minimo 2 caracteres)" });
+      return;
+    }
+    if (!password || password.length < 4) {
+      toast({ variant: "destructive", title: "Senha e obrigatoria (minimo 4 caracteres)" });
       return;
     }
     const cleanPhone = phone.replace(/\D/g, "");
@@ -78,6 +90,7 @@ export default function PortalPage() {
           phone: cleanPhone || undefined,
           cpf: cleanCpf || undefined,
           email: email.trim() || undefined,
+          password,
         }),
       });
       const data = await res.json();
@@ -89,6 +102,20 @@ export default function PortalPage() {
         }
         return;
       }
+
+      if ((idDocument || proofOfResidence) && data.customer?.id) {
+        try {
+          const formData = new FormData();
+          if (idDocument) formData.append("idDocument", idDocument);
+          if (proofOfResidence) formData.append("proofOfResidence", proofOfResidence);
+          await fetch("/api/portal/upload", {
+            method: "POST",
+            credentials: "include",
+            body: formData,
+          });
+        } catch {}
+      }
+
       setSuccessName(data.customer.name);
       setMode("success");
     } catch {
@@ -192,17 +219,65 @@ export default function PortalPage() {
                   <Label>Nome Completo *</Label>
                   <Input placeholder="Seu nome" value={name} onChange={e => setName(e.target.value)} data-testid="input-portal-name" />
                 </div>
-                <div className="space-y-2">
-                  <Label>Celular</Label>
-                  <Input placeholder="(00) 00000-0000" value={phone} onChange={e => setPhone(formatPhone(e.target.value))} data-testid="input-portal-phone" />
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-2">
+                    <Label>Celular *</Label>
+                    <Input placeholder="(00) 00000-0000" value={phone} onChange={e => setPhone(formatPhone(e.target.value))} data-testid="input-portal-phone" />
+                  </div>
+                  <div className="space-y-2">
+                    <Label>CPF *</Label>
+                    <Input placeholder="000.000.000-00" value={cpf} onChange={e => setCpf(formatCpf(e.target.value))} data-testid="input-portal-cpf" />
+                  </div>
                 </div>
-                <div className="space-y-2">
-                  <Label>CPF</Label>
-                  <Input placeholder="000.000.000-00" value={cpf} onChange={e => setCpf(formatCpf(e.target.value))} data-testid="input-portal-cpf" />
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-2">
+                    <Label>E-mail</Label>
+                    <Input placeholder="seu@email.com" type="email" value={email} onChange={e => setEmail(e.target.value)} data-testid="input-portal-email" />
+                  </div>
+                  <div className="space-y-2">
+                    <Label>Senha *</Label>
+                    <div className="relative">
+                      <Input
+                        type={showPassword ? "text" : "password"}
+                        placeholder="Min. 4 caracteres"
+                        value={password}
+                        onChange={e => setPassword(e.target.value)}
+                        minLength={4}
+                        required
+                        data-testid="input-portal-password"
+                      />
+                      <Button type="button" variant="ghost" size="icon" className="absolute right-0 top-0 h-full w-8" onClick={() => setShowPassword(!showPassword)} data-testid="button-toggle-password">
+                        {showPassword ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                      </Button>
+                    </div>
+                  </div>
                 </div>
-                <div className="space-y-2">
-                  <Label>E-mail (opcional)</Label>
-                  <Input placeholder="seu@email.com" type="email" value={email} onChange={e => setEmail(e.target.value)} data-testid="input-portal-email" />
+                <div className="border-t pt-4 space-y-3">
+                  <p className="text-xs font-medium text-muted-foreground flex items-center gap-1">
+                    <Upload className="w-3.5 h-3.5" /> Documentos (opcional)
+                  </p>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="space-y-1">
+                      <Label className="text-xs">Documento de Identidade</Label>
+                      <Input
+                        type="file"
+                        accept="image/*,.pdf"
+                        className="text-xs"
+                        onChange={e => setIdDocument(e.target.files?.[0] || null)}
+                        data-testid="input-portal-id-document"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <Label className="text-xs">Comprovante de Residencia</Label>
+                      <Input
+                        type="file"
+                        accept="image/*,.pdf"
+                        className="text-xs"
+                        onChange={e => setProofOfResidence(e.target.files?.[0] || null)}
+                        data-testid="input-portal-proof-residence"
+                      />
+                    </div>
+                  </div>
                 </div>
               </div>
 

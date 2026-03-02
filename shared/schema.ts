@@ -105,6 +105,9 @@ export const customers = pgTable("customers", {
   idDocumentUrl: text("id_document_url"),
   proofOfResidenceUrl: text("proof_of_residence_url"),
   hasCompletedProfile: boolean("has_completed_profile").notNull().default(false),
+  stripeCustomerId: text("stripe_customer_id"),
+  stripeSubscriptionId: text("stripe_subscription_id"),
+  subscriptionStatus: text("subscription_status"),
   active: boolean("active").notNull().default(true),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
@@ -291,3 +294,5 @@ export type InsertDailyMenu = z.infer<typeof insertDailyMenuSchema>;
 export type DailyMenu = typeof dailyMenus.$inferSelect;
 export type ActivityLog = typeof activityLogs.$inferSelect;
 export type RegistrationToken = typeof registrationTokens.$inferSelect;
+
+export * from "./models/chat";

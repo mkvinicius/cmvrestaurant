@@ -119,7 +119,8 @@ All prefixed with `/api/`:
 - Order Items: POST /orders/:id/items, GET /orders/:id/items
 - Payments: POST /payments, GET /payments/daily-summary?date=YYYY-MM-DD
 - Customers: GET/POST /customers, PATCH /customers/:id
-- Portal: POST /portal/register, POST /portal/login, POST /portal/logout, GET /portal/me, GET /portal/orders, POST /portal/upload, POST /portal/push/subscribe, GET /portal/vapid-key
+- Portal: POST /portal/register, POST /portal/login, POST /portal/logout, GET /portal/me, GET /portal/orders, POST /portal/upload, POST /portal/push/subscribe, GET /portal/vapid-key, GET /portal/subscription, POST /portal/subscription/checkout, POST /portal/subscription/cancel
+- Stripe Webhook: POST /stripe/webhook (signature verification when STRIPE_WEBHOOK_SECRET set)
 - Registration Tokens: GET/POST/DELETE /registration-tokens
 - Dishes: GET/POST /dishes, PATCH/DELETE /dishes/:id
 - Daily Menus: GET /daily-menus, POST /daily-menus, PATCH /daily-menus/:id
@@ -139,4 +140,4 @@ All prefixed with `/api/`:
 
 ## Packages
 
-express, passport, passport-local, bcryptjs, express-session, connect-pg-simple, drizzle-orm, pg, zod, drizzle-zod, multer, qrcode, html5-qrcode, web-push, openai
+express, passport, passport-local, bcryptjs, express-session, connect-pg-simple, drizzle-orm, pg, zod, drizzle-zod, multer, qrcode, html5-qrcode, web-push, openai, stripe

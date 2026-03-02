@@ -1,3 +1,4 @@
+import express from "express";
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
@@ -689,25 +690,18 @@ export async function registerRoutes(
       }
 
       const OpenAI = (await import("openai")).default;
-      const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY || "" });
-
-      if (!process.env.OPENAI_API_KEY) {
-        return res.json({
-          suggestions: `Com base nos ingredientes disponiveis (${availableIngredients}), sugerimos:\n\n` +
-            `1. **Prato do Dia**: Combinacao com os itens em maior quantidade no estoque\n` +
-            `2. **Salada Especial**: Utilizando verduras e legumes disponiveis\n` +
-            `3. **Sobremesa**: Aproveitando frutas em estoque\n\n` +
-            `_Configure a chave OPENAI_API_KEY para sugestoes personalizadas por IA._`
-        });
-      }
+      const openai = new OpenAI({
+        apiKey: process.env.AI_INTEGRATIONS_OPENAI_API_KEY || process.env.OPENAI_API_KEY || "",
+        baseURL: process.env.AI_INTEGRATIONS_OPENAI_BASE_URL || undefined,
+      });
 
       const completion = await openai.chat.completions.create({
-        model: "gpt-4o-mini",
+        model: "gpt-4o",
         messages: [
           { role: "system", content: "Voce e um chef consultor de restaurante brasileiro self-service (buffet por quilo). Responda em portugues do Brasil." },
           { role: "user", content: `Sugira 3-5 pratos para o cardapio de hoje baseado nos ingredientes disponiveis: ${availableIngredients}. Para cada prato, inclua nome, descricao curta e ingredientes usados.` },
         ],
-        max_tokens: 500,
+        max_completion_tokens: 500,
       });
 
       res.json({ suggestions: completion.choices[0]?.message?.content || "Sem sugestoes" });
@@ -726,30 +720,19 @@ export async function registerRoutes(
         `Produtos com estoque baixo: ${report.lowStock.map(l => `${l.productName} (${l.stockQty}/${l.minStock})`).join(", ") || "nenhum"}. ` +
         `Posicao de estoque: ${report.stockPosition.slice(0, 10).map(s => `${s.productName}: ${s.stockQty} ${s.unit} (R$${s.totalValue})`).join(", ")}.`;
 
-      if (!process.env.OPENAI_API_KEY) {
-        const cmvPct = parseFloat(report.cmv.cmvPercent);
-        let analysis = `**Analise do CMV - Ultimos 30 dias**\n\n`;
-        analysis += `CMV atual: ${report.cmv.cmvPercent}% `;
-        analysis += cmvPct > 35 ? `(ALTO - ideal abaixo de 35%)\n` : cmvPct > 25 ? `(MODERADO)\n` : `(BOM)\n`;
-        analysis += `Custo total de mercadorias: R$ ${report.cmv.totalCost}\n`;
-        analysis += `Receita no periodo: R$ ${report.cmv.totalRevenue}\n\n`;
-        if (report.lowStock.length > 0) {
-          analysis += `**Alertas**: ${report.lowStock.length} produtos abaixo do estoque minimo.\n\n`;
-        }
-        analysis += `_Configure OPENAI_API_KEY para analise detalhada por IA._`;
-        return res.json({ analysis });
-      }
-
       const OpenAI = (await import("openai")).default;
-      const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+      const openai = new OpenAI({
+        apiKey: process.env.AI_INTEGRATIONS_OPENAI_API_KEY || process.env.OPENAI_API_KEY || "",
+        baseURL: process.env.AI_INTEGRATIONS_OPENAI_BASE_URL || undefined,
+      });
 
       const completion = await openai.chat.completions.create({
-        model: "gpt-4o-mini",
+        model: "gpt-4o",
         messages: [
           { role: "system", content: "Voce e um consultor financeiro de restaurante brasileiro. Analise dados de CMV e inventario. Responda em portugues do Brasil com insights acionaveis." },
           { role: "user", content: `Analise estes dados de inventario e CMV do restaurante e forneca insights:\n${dataContext}` },
         ],
-        max_tokens: 600,
+        max_completion_tokens: 600,
       });
 
       res.json({ analysis: completion.choices[0]?.message?.content || "Sem analise disponivel" });
@@ -794,6 +777,131 @@ export async function registerRoutes(
 
   app.get("/api/portal/vapid-key", (_req, res) => {
     res.json({ key: process.env.VAPID_PUBLIC_KEY || "" });
+  });
+
+  app.get("/api/portal/subscription", requireCustomerAuth, async (req, res) => {
+    const customer = await storage.getCustomer(req.session.customerId!);
+    if (!customer) return res.status(404).json({ message: "Cliente nao encontrado" });
+    res.json({
+      stripeSubscriptionId: customer.stripeSubscriptionId || null,
+      subscriptionStatus: customer.subscriptionStatus || null,
+      stripeCustomerId: customer.stripeCustomerId || null,
+    });
+  });
+
+  app.post("/api/portal/subscription/checkout", requireCustomerAuth, async (req, res) => {
+    try {
+      const Stripe = (await import("stripe")).default;
+      const stripeKey = process.env.STRIPE_SECRET_KEY;
+      if (!stripeKey) return res.status(503).json({ message: "Stripe nao configurado" });
+      const stripe = new Stripe(stripeKey);
+
+      const customer = await storage.getCustomer(req.session.customerId!);
+      if (!customer) return res.status(404).json({ message: "Cliente nao encontrado" });
+
+      let stripeCustomerId = customer.stripeCustomerId;
+      if (!stripeCustomerId) {
+        const stripeCustomer = await stripe.customers.create({
+          name: customer.name,
+          email: customer.email || undefined,
+          metadata: { restaurantos_id: customer.id },
+        });
+        stripeCustomerId = stripeCustomer.id;
+        await storage.updateCustomer(customer.id, { stripeCustomerId } as any);
+      }
+
+      const { priceId } = req.body;
+      if (!priceId) return res.status(400).json({ message: "priceId obrigatorio" });
+
+      const session = await stripe.checkout.sessions.create({
+        customer: stripeCustomerId,
+        mode: "subscription",
+        payment_method_types: ["card"],
+        line_items: [{ price: priceId, quantity: 1 }],
+        success_url: `${req.protocol}://${req.get("host")}/app?session_id={CHECKOUT_SESSION_ID}`,
+        cancel_url: `${req.protocol}://${req.get("host")}/app`,
+      });
+
+      res.json({ url: session.url });
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  app.post("/api/portal/subscription/cancel", requireCustomerAuth, async (req, res) => {
+    try {
+      const Stripe = (await import("stripe")).default;
+      const stripeKey = process.env.STRIPE_SECRET_KEY;
+      if (!stripeKey) return res.status(503).json({ message: "Stripe nao configurado" });
+      const stripe = new Stripe(stripeKey);
+
+      const customer = await storage.getCustomer(req.session.customerId!);
+      if (!customer?.stripeSubscriptionId) return res.status(400).json({ message: "Nenhuma assinatura ativa" });
+
+      await stripe.subscriptions.cancel(customer.stripeSubscriptionId);
+      await storage.updateCustomer(customer.id, { stripeSubscriptionId: null, subscriptionStatus: "canceled" } as any);
+      res.json({ message: "Assinatura cancelada" });
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  app.post("/api/stripe/webhook", express.raw({ type: "application/json" }), async (req, res) => {
+    try {
+      const Stripe = (await import("stripe")).default;
+      const stripeKey = process.env.STRIPE_SECRET_KEY;
+      const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
+      if (!stripeKey) return res.status(503).send("Stripe not configured");
+      const stripe = new Stripe(stripeKey);
+
+      let event: any;
+      if (webhookSecret) {
+        const sig = req.headers["stripe-signature"] as string;
+        event = stripe.webhooks.constructEvent(req.body, sig, webhookSecret);
+      } else {
+        event = typeof req.body === "string" ? JSON.parse(req.body) : req.body;
+      }
+
+      switch (event.type) {
+        case "checkout.session.completed": {
+          const session = event.data.object;
+          if (session.subscription && session.customer) {
+            const match = await storage.getCustomerByStripeId(session.customer);
+            if (match) {
+              await storage.updateCustomer(match.id, {
+                stripeSubscriptionId: session.subscription,
+                subscriptionStatus: "active",
+              } as any);
+            }
+          }
+          break;
+        }
+        case "invoice.paid": {
+          const invoice = event.data.object;
+          if (invoice.subscription) {
+            const match = await storage.getCustomerBySubscriptionId(invoice.subscription);
+            if (match) {
+              await storage.updateCustomer(match.id, { subscriptionStatus: "active" } as any);
+            }
+          }
+          break;
+        }
+        case "customer.subscription.deleted": {
+          const sub = event.data.object;
+          const match = await storage.getCustomerBySubscriptionId(sub.id);
+          if (match) {
+            await storage.updateCustomer(match.id, {
+              stripeSubscriptionId: null,
+              subscriptionStatus: "canceled",
+            } as any);
+          }
+          break;
+        }
+      }
+      res.json({ received: true });
+    } catch (err: any) {
+      res.status(400).json({ error: err.message });
+    }
   });
 
   return httpServer;

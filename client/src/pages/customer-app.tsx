@@ -386,18 +386,119 @@ function OrderHistory() {
 }
 
 function RecurringPayments() {
+  const { toast } = useToast();
+  const [loading, setLoading] = useState(false);
+
+  const { data: subscription, isLoading, refetch } = useQuery<{
+    stripeSubscriptionId: string | null;
+    subscriptionStatus: string | null;
+    stripeCustomerId: string | null;
+  }>({
+    queryKey: ["/api/portal/subscription"],
+    queryFn: async () => { const res = await fetchCustomer("/api/portal/subscription"); return res.json(); },
+  });
+
+  const handleSubscribe = async (priceId: string) => {
+    setLoading(true);
+    try {
+      const res = await fetch("/api/portal/subscription/checkout", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ priceId }),
+      });
+      const data = await res.json();
+      if (data.url) {
+        window.location.href = data.url;
+      } else {
+        toast({ variant: "destructive", title: "Erro", description: data.message || "Erro ao criar sessao" });
+      }
+    } catch (err: any) {
+      toast({ variant: "destructive", title: "Erro", description: err.message });
+    }
+    setLoading(false);
+  };
+
+  const handleCancel = async () => {
+    setLoading(true);
+    try {
+      const res = await fetch("/api/portal/subscription/cancel", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+      });
+      const data = await res.json();
+      toast({ title: data.message || "Assinatura cancelada" });
+      refetch();
+    } catch (err: any) {
+      toast({ variant: "destructive", title: "Erro", description: err.message });
+    }
+    setLoading(false);
+  };
+
+  const isActive = subscription?.subscriptionStatus === "active";
+
   return (
     <Card>
       <CardHeader className="pb-3">
         <CardTitle className="text-base flex items-center gap-2">
           <CreditCard className="w-4 h-4" /> Pagamentos Recorrentes
         </CardTitle>
-        <CardDescription className="text-xs">Gerencie suas assinaturas e planos</CardDescription>
+        <CardDescription className="text-xs">Gerencie suas assinaturas e planos de refeicao</CardDescription>
       </CardHeader>
-      <CardContent className="text-center py-6">
-        <CreditCard className="w-10 h-10 mx-auto text-muted-foreground/30 mb-2" />
-        <p className="text-sm text-muted-foreground">Nenhuma assinatura ativa</p>
-        <p className="text-xs text-muted-foreground mt-1">Em breve voce podera assinar planos de refeicao</p>
+      <CardContent className="space-y-4">
+        {isLoading ? (
+          <div className="flex justify-center py-4"><Loader2 className="w-5 h-5 animate-spin" /></div>
+        ) : isActive ? (
+          <div className="space-y-3">
+            <div className="bg-green-50 rounded-lg p-4 border border-green-100">
+              <div className="flex items-center gap-2 mb-1">
+                <CheckCircle2 className="w-4 h-4 text-green-600" />
+                <span className="font-medium text-sm text-green-700">Assinatura Ativa</span>
+              </div>
+              <p className="text-xs text-green-600">Seu plano de refeicao esta ativo.</p>
+            </div>
+            <Button
+              variant="outline"
+              size="sm"
+              className="w-full text-red-600 hover:text-red-700"
+              onClick={handleCancel}
+              disabled={loading}
+              data-testid="button-cancel-subscription"
+            >
+              {loading ? <Loader2 className="w-3 h-3 animate-spin mr-1" /> : null}
+              Cancelar Assinatura
+            </Button>
+          </div>
+        ) : (
+          <div className="space-y-3">
+            <div className="border rounded-lg p-4 space-y-2">
+              <h4 className="font-medium text-sm">Plano Mensal de Refeicoes</h4>
+              <p className="text-xs text-muted-foreground">Almoco completo por dia, todos os dias do mes.</p>
+              <div className="flex items-baseline gap-1">
+                <span className="text-2xl font-bold text-orange-700">R$ 599</span>
+                <span className="text-xs text-muted-foreground">/mes</span>
+              </div>
+              <ul className="text-xs text-muted-foreground space-y-1">
+                <li>- Buffet livre no almoco</li>
+                <li>- 1 bebida inclusa</li>
+                <li>- Desconto de 10% no jantar</li>
+              </ul>
+              <Button
+                className="w-full bg-orange-600 hover:bg-orange-700 mt-2"
+                onClick={() => handleSubscribe("price_monthly_meal_plan")}
+                disabled={loading}
+                data-testid="button-subscribe-monthly"
+              >
+                {loading ? <Loader2 className="w-4 h-4 animate-spin mr-1" /> : <CreditCard className="w-4 h-4 mr-1" />}
+                Assinar Plano
+              </Button>
+            </div>
+            {subscription?.subscriptionStatus === "canceled" && (
+              <p className="text-xs text-center text-muted-foreground">Sua assinatura anterior foi cancelada.</p>
+            )}
+          </div>
+        )}
       </CardContent>
     </Card>
   );
