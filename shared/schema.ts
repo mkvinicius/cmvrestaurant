@@ -143,6 +143,16 @@ export const dailyMenus = pgTable("daily_menus", {
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
+export const registrationTokens = pgTable("registration_tokens", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  code: text("code").notNull().unique(),
+  expiresAt: timestamp("expires_at").notNull(),
+  used: boolean("used").notNull().default(false),
+  usedBy: varchar("used_by"),
+  createdBy: varchar("created_by").notNull(),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
 export const syncEvents = pgTable("sync_events", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   type: text("type").notNull(),
@@ -264,3 +274,4 @@ export type Dish = typeof dishes.$inferSelect;
 export type InsertDailyMenu = z.infer<typeof insertDailyMenuSchema>;
 export type DailyMenu = typeof dailyMenus.$inferSelect;
 export type ActivityLog = typeof activityLogs.$inferSelect;
+export type RegistrationToken = typeof registrationTokens.$inferSelect;

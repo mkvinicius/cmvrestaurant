@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Layout } from "@/components/layout";
 import { useAuth } from "@/hooks/use-auth";
-import { api, type AdminUser, type ActivityLog, type AdminStats } from "@/lib/api";
+import { api, type AdminUser, type ActivityLog, type AdminStats, type RegistrationToken } from "@/lib/api";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -19,7 +19,8 @@ import { ptBR } from "date-fns/locale";
 import {
   Shield, Users, Activity, BarChart3, Plus, Edit2, UserPlus,
   UserCheck, UserX, Lock, Eye, Package, ShoppingCart,
-  DollarSign, TrendingUp, Clock, Search, Loader2, Monitor, Scale, ChefHat
+  DollarSign, TrendingUp, Clock, Search, Loader2, Monitor, Scale, ChefHat,
+  KeyRound, Copy, Trash2, CheckCircle2, XCircle, Timer
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -73,8 +74,13 @@ export default function AdminPage() {
             <TabsList className="w-full sm:w-auto">
               <TabsTrigger value="users" className="flex-1 sm:flex-none gap-1.5">
                 <Users className="w-4 h-4" />
-                <span className="hidden sm:inline">Usuários</span>
+                <span className="hidden sm:inline">Usuarios</span>
                 <span className="sm:hidden">Users</span>
+              </TabsTrigger>
+              <TabsTrigger value="tokens" className="flex-1 sm:flex-none gap-1.5">
+                <KeyRound className="w-4 h-4" />
+                <span className="hidden sm:inline">Contra-Senhas</span>
+                <span className="sm:hidden">Tokens</span>
               </TabsTrigger>
               <TabsTrigger value="logs" className="flex-1 sm:flex-none gap-1.5">
                 <Activity className="w-4 h-4" />
@@ -84,6 +90,10 @@ export default function AdminPage() {
 
             <TabsContent value="users">
               <UsersTab />
+            </TabsContent>
+
+            <TabsContent value="tokens">
+              <TokensTab />
             </TabsContent>
 
             <TabsContent value="logs">
@@ -548,6 +558,165 @@ function UsersTab() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+    </Card>
+  );
+}
+
+function TokensTab() {
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+  const [expiresMinutes, setExpiresMinutes] = useState("60");
+  const [isGenerating, setIsGenerating] = useState(false);
+
+  const { data: tokens = [], isLoading } = useQuery<RegistrationToken[]>({
+    queryKey: ["/api/registration-tokens"],
+    queryFn: api.getRegistrationTokens,
+    refetchInterval: 15000,
+  });
+
+  const { data: usersList = [] } = useQuery<AdminUser[]>({
+    queryKey: ["/api/users"],
+    queryFn: api.getUsers,
+  });
+
+  const usersMap = usersList.reduce((acc, u) => { acc[u.id] = u; return acc; }, {} as Record<string, AdminUser>);
+
+  const createMutation = useMutation({
+    mutationFn: (minutes: number) => api.createRegistrationToken(minutes),
+    onSuccess: (token) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/registration-tokens"] });
+      toast({ title: "Contra-senha gerada!", description: `Codigo: ${token.code}` });
+      setIsGenerating(false);
+    },
+    onError: (err: Error) => {
+      toast({ variant: "destructive", title: "Erro", description: err.message });
+    },
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: (id: string) => api.deleteRegistrationToken(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/registration-tokens"] });
+      toast({ title: "Contra-senha removida" });
+    },
+  });
+
+  const copyCode = (code: string) => {
+    navigator.clipboard.writeText(code);
+    toast({ title: "Codigo copiado!" });
+  };
+
+  const getTokenStatus = (token: RegistrationToken) => {
+    if (token.used) return { label: "Utilizada", color: "bg-green-500/10 text-green-700 border-green-500/20", icon: CheckCircle2 };
+    if (new Date() > new Date(token.expiresAt)) return { label: "Expirada", color: "bg-red-500/10 text-red-700 border-red-500/20", icon: XCircle };
+    return { label: "Ativa", color: "bg-blue-500/10 text-blue-700 border-blue-500/20", icon: Timer };
+  };
+
+  const expirationPresets = [
+    { label: "15 min", value: "15" },
+    { label: "30 min", value: "30" },
+    { label: "1 hora", value: "60" },
+    { label: "4 horas", value: "240" },
+    { label: "24 horas", value: "1440" },
+    { label: "7 dias", value: "10080" },
+  ];
+
+  return (
+    <Card>
+      <CardHeader className="p-4 md:p-6">
+        <CardTitle className="text-base md:text-lg flex items-center gap-2">
+          <KeyRound className="w-5 h-5" />
+          Contra-Senhas de Cadastro
+        </CardTitle>
+        <CardDescription className="text-xs md:text-sm">
+          Gere contra-senhas para permitir que clientes se cadastrem no portal. Cada contra-senha so pode ser usada uma vez.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="p-4 md:p-6 pt-0 space-y-4">
+        <div className="border rounded-lg p-4 space-y-3 bg-muted/30">
+          <h4 className="text-sm font-medium">Gerar Nova Contra-Senha</h4>
+          <div className="flex flex-wrap gap-2">
+            {expirationPresets.map(p => (
+              <Button
+                key={p.value}
+                variant={expiresMinutes === p.value ? "default" : "outline"}
+                size="sm"
+                className="h-7 text-xs"
+                onClick={() => setExpiresMinutes(p.value)}
+                data-testid={`button-preset-${p.value}`}
+              >
+                {p.label}
+              </Button>
+            ))}
+          </div>
+          <Button
+            onClick={() => createMutation.mutate(parseInt(expiresMinutes))}
+            disabled={createMutation.isPending}
+            className="w-full sm:w-auto gap-2"
+            data-testid="button-generate-token"
+          >
+            {createMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />}
+            Gerar Contra-Senha
+          </Button>
+        </div>
+
+        {isLoading ? (
+          <div className="flex justify-center py-8">
+            <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
+          </div>
+        ) : tokens.length === 0 ? (
+          <div className="text-center py-8 text-muted-foreground">
+            <KeyRound className="w-10 h-10 mx-auto mb-2 opacity-30" />
+            <p className="text-sm">Nenhuma contra-senha gerada ainda</p>
+          </div>
+        ) : (
+          <div className="space-y-2">
+            {tokens.map(token => {
+              const status = getTokenStatus(token);
+              const StatusIcon = status.icon;
+              return (
+                <div key={token.id} className="border rounded-lg p-3 flex flex-col sm:flex-row sm:items-center gap-3" data-testid={`token-${token.id}`}>
+                  <div className="flex items-center gap-3 flex-1 min-w-0">
+                    <div className="font-mono text-xl font-bold tracking-[0.3em] select-all" data-testid={`text-token-code-${token.id}`}>
+                      {token.code}
+                    </div>
+                    <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0" onClick={() => copyCode(token.code)} data-testid={`button-copy-token-${token.id}`}>
+                      <Copy className="w-3.5 h-3.5" />
+                    </Button>
+                  </div>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <Badge variant="outline" className={cn("text-[10px] gap-1", status.color)}>
+                      <StatusIcon className="w-3 h-3" />
+                      {status.label}
+                    </Badge>
+                    <span className="text-[10px] text-muted-foreground">
+                      Expira: {format(new Date(token.expiresAt), "dd/MM HH:mm", { locale: ptBR })}
+                    </span>
+                    {token.used && token.usedBy && (
+                      <span className="text-[10px] text-muted-foreground">
+                        Usado por: {token.usedBy.slice(0, 8)}...
+                      </span>
+                    )}
+                    <span className="text-[10px] text-muted-foreground">
+                      Por: {usersMap[token.createdBy]?.displayName || "Admin"}
+                    </span>
+                  </div>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="h-7 w-7 shrink-0 text-destructive hover:text-destructive"
+                    onClick={() => deleteMutation.mutate(token.id)}
+                    disabled={deleteMutation.isPending}
+                    data-testid={`button-delete-token-${token.id}`}
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </Button>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </CardContent>
     </Card>
   );
 }

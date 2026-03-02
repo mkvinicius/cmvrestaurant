@@ -25,7 +25,22 @@ export async function registerRoutes(
   });
 
   app.post("/api/portal/register", async (req, res) => {
-    const { name, cpf, phone, email } = req.body;
+    const { name, cpf, phone, email, token: tokenCode } = req.body;
+
+    if (!tokenCode || typeof tokenCode !== "string") {
+      return res.status(400).json({ message: "Contra-senha e obrigatoria para cadastro" });
+    }
+    const regToken = await storage.getRegistrationTokenByCode(tokenCode.trim().toUpperCase());
+    if (!regToken) {
+      return res.status(403).json({ message: "Contra-senha invalida" });
+    }
+    if (regToken.used) {
+      return res.status(403).json({ message: "Esta contra-senha ja foi utilizada" });
+    }
+    if (new Date() > new Date(regToken.expiresAt)) {
+      return res.status(403).json({ message: "Esta contra-senha expirou. Solicite uma nova." });
+    }
+
     if (!name || typeof name !== "string" || name.trim().length < 2) {
       return res.status(400).json({ message: "Nome e obrigatorio (minimo 2 caracteres)" });
     }
@@ -53,6 +68,7 @@ export async function registerRoutes(
     }
 
     const customer = await storage.createCustomer({ name: name.trim(), phone: cleanPhone, cpf: cleanCpf, email: email?.trim() || null });
+    await storage.markTokenUsed(regToken.id, customer.id);
     res.status(201).json({ message: "Cadastro realizado com sucesso!", customer: { name: customer.name, id: customer.id } });
   });
 
@@ -344,6 +360,50 @@ export async function registerRoutes(
     const limit = parseInt(req.query.limit as string) || 100;
     const logs = await storage.getActivityLogs(limit);
     res.json(logs);
+  });
+
+  app.get("/api/registration-tokens", requireAdmin, async (_req, res) => {
+    const tokens = await storage.getRegistrationTokens();
+    res.json(tokens);
+  });
+
+  app.post("/api/registration-tokens", requireAdmin, async (req, res) => {
+    const { expiresInMinutes } = req.body;
+    const minutes = parseInt(expiresInMinutes) || 60;
+    if (minutes < 5 || minutes > 43200) {
+      return res.status(400).json({ message: "Tempo de expiracao deve ser entre 5 minutos e 30 dias" });
+    }
+
+    const crypto = await import("crypto");
+    const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    const randomBytes = crypto.randomBytes(6);
+    let code = "";
+    for (let i = 0; i < 6; i++) code += chars[randomBytes[i] % chars.length];
+
+    const expiresAt = new Date(Date.now() + minutes * 60 * 1000);
+    const token = await storage.createRegistrationToken({ code, expiresAt, createdBy: (req.user as any)?.id });
+
+    await storage.createActivityLog({
+      action: "CREATE_TOKEN",
+      entity: "registration_token",
+      entityId: token.id,
+      details: `Gerou contra-senha ${code} (expira em ${minutes} min)`,
+      userId: (req.user as any)?.id,
+    });
+
+    res.status(201).json(token);
+  });
+
+  app.delete("/api/registration-tokens/:id", requireAdmin, async (req, res) => {
+    await storage.deleteRegistrationToken(req.params.id);
+    await storage.createActivityLog({
+      action: "DELETE_TOKEN",
+      entity: "registration_token",
+      entityId: req.params.id,
+      details: "Removeu contra-senha",
+      userId: (req.user as any)?.id,
+    });
+    res.json({ ok: true });
   });
 
   app.get("/api/dishes", requireModule("kitchen"), async (_req, res) => {

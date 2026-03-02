@@ -147,6 +147,16 @@ export interface AdminUser {
   createdAt: string;
 }
 
+export interface RegistrationToken {
+  id: string;
+  code: string;
+  expiresAt: string;
+  used: boolean;
+  usedBy: string | null;
+  createdBy: string;
+  createdAt: string;
+}
+
 export interface AdminStats {
   users: number;
   products: number;
@@ -309,6 +319,20 @@ export const api = {
   async getAdminStats(): Promise<AdminStats> {
     const res = await fetchWithAuth("/api/admin/stats");
     return res.json();
+  },
+
+  async getRegistrationTokens(): Promise<RegistrationToken[]> {
+    const res = await fetchWithAuth("/api/registration-tokens");
+    return res.json();
+  },
+
+  async createRegistrationToken(expiresInMinutes: number): Promise<RegistrationToken> {
+    const res = await apiRequest("POST", "/api/registration-tokens", { expiresInMinutes });
+    return res.json();
+  },
+
+  async deleteRegistrationToken(id: string): Promise<void> {
+    await apiRequest("DELETE", `/api/registration-tokens/${id}`);
   },
 
   async getCategories(): Promise<Category[]> {

@@ -5,7 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
 import { Toaster } from "@/components/ui/toaster";
-import { UserPlus, Search, CheckCircle2, AlertTriangle, ArrowLeft, Loader2 } from "lucide-react";
+import { UserPlus, Search, CheckCircle2, AlertTriangle, ArrowLeft, Loader2, KeyRound } from "lucide-react";
 
 function formatCpf(value: string): string {
   const digits = value.replace(/\D/g, "").slice(0, 11);
@@ -28,6 +28,7 @@ export default function PortalPage() {
   const [loading, setLoading] = useState(false);
   const [successName, setSuccessName] = useState("");
 
+  const [token, setToken] = useState("");
   const [name, setName] = useState("");
   const [cpf, setCpf] = useState("");
   const [phone, setPhone] = useState("");
@@ -39,6 +40,7 @@ export default function PortalPage() {
   const [lookupError, setLookupError] = useState("");
 
   const resetForm = () => {
+    setToken("");
     setName("");
     setCpf("");
     setPhone("");
@@ -50,6 +52,10 @@ export default function PortalPage() {
   };
 
   const handleRegister = async () => {
+    if (!token.trim()) {
+      toast({ variant: "destructive", title: "Informe a contra-senha fornecida pelo restaurante" });
+      return;
+    }
     if (!name.trim() || name.trim().length < 2) {
       toast({ variant: "destructive", title: "Nome e obrigatorio (minimo 2 caracteres)" });
       return;
@@ -66,12 +72,18 @@ export default function PortalPage() {
       const res = await fetch("/api/portal/register", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: name.trim(), phone: cleanPhone || undefined, cpf: cleanCpf || undefined, email: email.trim() || undefined }),
+        body: JSON.stringify({
+          token: token.trim().toUpperCase(),
+          name: name.trim(),
+          phone: cleanPhone || undefined,
+          cpf: cleanCpf || undefined,
+          email: email.trim() || undefined,
+        }),
       });
       const data = await res.json();
       if (!res.ok) {
         if (data.alreadyRegistered) {
-          toast({ variant: "destructive", title: "Cadastro ja existe", description: `${data.message} (${data.customerName})` });
+          toast({ variant: "destructive", title: "Cadastro ja existe", description: data.message });
         } else {
           toast({ variant: "destructive", title: data.message });
         }
@@ -133,7 +145,7 @@ export default function PortalPage() {
                 </div>
                 <div>
                   <h3 className="font-semibold">Novo Cadastro</h3>
-                  <p className="text-sm text-muted-foreground">Cadastre-se para aproveitar nossos beneficios</p>
+                  <p className="text-sm text-muted-foreground">Cadastre-se com a contra-senha fornecida pelo restaurante</p>
                 </div>
               </CardContent>
             </Card>
@@ -156,24 +168,42 @@ export default function PortalPage() {
           <Card>
             <CardHeader className="pb-3">
               <CardTitle className="text-lg">Novo Cadastro</CardTitle>
-              <CardDescription>Preencha seus dados. Celular ou CPF sao obrigatorios.</CardDescription>
+              <CardDescription>Insira a contra-senha fornecida pelo restaurante e preencha seus dados.</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="space-y-2">
-                <Label>Nome Completo *</Label>
-                <Input placeholder="Seu nome" value={name} onChange={e => setName(e.target.value)} data-testid="input-portal-name" />
+                <Label className="flex items-center gap-1.5">
+                  <KeyRound className="w-3.5 h-3.5" />
+                  Contra-Senha *
+                </Label>
+                <Input
+                  placeholder="Ex: ABC123"
+                  value={token}
+                  onChange={e => setToken(e.target.value.toUpperCase())}
+                  className="font-mono text-center text-lg tracking-widest uppercase"
+                  maxLength={6}
+                  data-testid="input-portal-token"
+                />
+                <p className="text-[10px] text-muted-foreground">Solicite ao funcionario do restaurante</p>
               </div>
-              <div className="space-y-2">
-                <Label>Celular</Label>
-                <Input placeholder="(00) 00000-0000" value={phone} onChange={e => setPhone(formatPhone(e.target.value))} data-testid="input-portal-phone" />
-              </div>
-              <div className="space-y-2">
-                <Label>CPF</Label>
-                <Input placeholder="000.000.000-00" value={cpf} onChange={e => setCpf(formatCpf(e.target.value))} data-testid="input-portal-cpf" />
-              </div>
-              <div className="space-y-2">
-                <Label>E-mail (opcional)</Label>
-                <Input placeholder="seu@email.com" type="email" value={email} onChange={e => setEmail(e.target.value)} data-testid="input-portal-email" />
+
+              <div className="border-t pt-4 space-y-4">
+                <div className="space-y-2">
+                  <Label>Nome Completo *</Label>
+                  <Input placeholder="Seu nome" value={name} onChange={e => setName(e.target.value)} data-testid="input-portal-name" />
+                </div>
+                <div className="space-y-2">
+                  <Label>Celular</Label>
+                  <Input placeholder="(00) 00000-0000" value={phone} onChange={e => setPhone(formatPhone(e.target.value))} data-testid="input-portal-phone" />
+                </div>
+                <div className="space-y-2">
+                  <Label>CPF</Label>
+                  <Input placeholder="000.000.000-00" value={cpf} onChange={e => setCpf(formatCpf(e.target.value))} data-testid="input-portal-cpf" />
+                </div>
+                <div className="space-y-2">
+                  <Label>E-mail (opcional)</Label>
+                  <Input placeholder="seu@email.com" type="email" value={email} onChange={e => setEmail(e.target.value)} data-testid="input-portal-email" />
+                </div>
               </div>
 
               <div className="flex gap-2 pt-2">

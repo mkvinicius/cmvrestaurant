@@ -3,6 +3,7 @@ import { db } from "./db";
 import {
   users, products, orders, orderItems, payments, customers,
   categories, stockMovements, activityLogs, dishes, dailyMenus, syncEvents, suppliers,
+  registrationTokens,
   type User, type InsertUser,
   type Product, type InsertProduct,
   type Order, type InsertOrder,
@@ -15,6 +16,7 @@ import {
   type Dish, type InsertDish,
   type DailyMenu, type InsertDailyMenu,
   type ActivityLog,
+  type RegistrationToken,
 } from "@shared/schema";
 
 export interface IStorage {
@@ -77,6 +79,12 @@ export interface IStorage {
   getDailyMenuByDate(date: string): Promise<DailyMenu | undefined>;
   createDailyMenu(menu: InsertDailyMenu): Promise<DailyMenu>;
   updateDailyMenu(id: string, data: Partial<InsertDailyMenu>): Promise<DailyMenu | undefined>;
+
+  getRegistrationTokens(): Promise<RegistrationToken[]>;
+  getRegistrationTokenByCode(code: string): Promise<RegistrationToken | undefined>;
+  createRegistrationToken(token: { code: string; expiresAt: Date; createdBy: string }): Promise<RegistrationToken>;
+  markTokenUsed(id: string, usedBy: string): Promise<void>;
+  deleteRegistrationToken(id: string): Promise<void>;
 
   getDailySalesSummary(date: string): Promise<{ method: string; total: string; count: number }[]>;
 
@@ -362,7 +370,7 @@ export class DatabaseStorage implements IStorage {
 
     const [cmvResult] = await db.select({
       totalCost: sql<string>`COALESCE(SUM(
-        CASE WHEN sm.type = 'OUT' THEN sm.quantity::numeric * COALESCE(p.cost_price::numeric, 0) ELSE 0 END
+        CASE WHEN ${stockMovements.type} = 'OUT' THEN ${stockMovements.quantity}::numeric * COALESCE(${products.costPrice}::numeric, 0) ELSE 0 END
       ), 0)::text`,
     })
     .from(stockMovements)
@@ -420,6 +428,28 @@ export class DatabaseStorage implements IStorage {
       lowStock,
       movementSummary,
     };
+  }
+
+  async getRegistrationTokens(): Promise<RegistrationToken[]> {
+    return db.select().from(registrationTokens).orderBy(desc(registrationTokens.createdAt));
+  }
+
+  async getRegistrationTokenByCode(code: string): Promise<RegistrationToken | undefined> {
+    const [token] = await db.select().from(registrationTokens).where(eq(registrationTokens.code, code));
+    return token;
+  }
+
+  async createRegistrationToken(token: { code: string; expiresAt: Date; createdBy: string }): Promise<RegistrationToken> {
+    const [created] = await db.insert(registrationTokens).values(token).returning();
+    return created;
+  }
+
+  async markTokenUsed(id: string, usedBy: string): Promise<void> {
+    await db.update(registrationTokens).set({ used: true, usedBy }).where(eq(registrationTokens.id, id));
+  }
+
+  async deleteRegistrationToken(id: string): Promise<void> {
+    await db.delete(registrationTokens).where(eq(registrationTokens.id, id));
   }
 }
 
