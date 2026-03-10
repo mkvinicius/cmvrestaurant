@@ -13,6 +13,26 @@ import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
 
+function DailyPriceBadge() {
+  const { data: price } = useQuery<{ pricePerKg: string; dayOfWeek: string; isPremiumDay: boolean }>({
+    queryKey: ["/api/kitchen/buffet-price"],
+    queryFn: async () => { const res = await fetch("/api/kitchen/buffet-price", { credentials: "include" }); return res.json(); },
+  });
+
+  if (!price) return null;
+
+  return (
+    <div className={`flex items-center gap-3 mb-3 p-3 rounded-lg border ${price.isPremiumDay ? "bg-amber-50 border-amber-200" : "bg-blue-50 border-blue-200"}`} data-testid="card-buffet-price">
+      <Badge variant={price.isPremiumDay ? "default" : "secondary"} className={`text-sm px-3 py-1 ${price.isPremiumDay ? "bg-amber-500 hover:bg-amber-600" : "bg-blue-500 hover:bg-blue-600 text-white"}`}>
+        R$ {price.pricePerKg}/kg
+      </Badge>
+      <span className={`text-sm font-medium ${price.isPremiumDay ? "text-amber-700" : "text-blue-700"}`}>
+        {price.dayOfWeek} — {price.isPremiumDay ? "Dia Premium" : "Dia Normal"}
+      </span>
+    </div>
+  );
+}
+
 function AiSuggestionsPanel() {
   const [suggestions, setSuggestions] = useState("");
   const [loading, setLoading] = useState(false);
@@ -303,6 +323,7 @@ export default function Kitchen() {
           </TabsContent>
 
           <TabsContent value="daily-menu" className="flex-1 flex flex-col overflow-hidden m-0">
+            <DailyPriceBadge />
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3 md:gap-6 flex-1 overflow-hidden">
               <Card className="flex flex-col">
                 <CardHeader className="p-3 md:p-6">

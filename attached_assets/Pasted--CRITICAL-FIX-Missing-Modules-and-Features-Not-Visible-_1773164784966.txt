@@ -1,0 +1,74 @@
+# CRITICAL FIX: Missing Modules and Features Not Visible in UI
+
+I tested the deployed application at https://estoqueos.replit.app and found that the 3 new modules (Financeiro, RH, Patrimônio) and the Kitchen improvements you reported as complete are NOT visible in the user interface. Here is exactly what I found:
+
+## Problem 1: New Modules Do Not Exist in the UI
+
+The sidebar navigation still only shows: Terminal, Caixa, Balança, Estoque, Cozinha, Clientes, Fechamento, Admin.
+
+The following routes all return "Página não encontrada" (404):
+- /financeiro
+- /financial
+- /finance
+- /rh
+- /patrimonio
+
+**What you must do:**
+
+1. Create 3 new React page components:
+   - `financeiro.tsx` — with 3 tabs: "Lançamentos", "Receita de Almoço", "Décimo Terceiro"
+   - `rh.tsx` — with 1 tab: "Férias"
+   - `patrimonio.tsx` — with 1 tab: "Contagem"
+
+2. Register these 3 new routes in the React Router (App.tsx or wherever routes are defined):
+   - `/financeiro` → Financeiro page
+   - `/rh` → RH page
+   - `/patrimonio` → Patrimônio page
+
+3. Add 3 new navigation items to the sidebar component (the same component that renders Terminal, Caixa, Balança, etc.):
+   - "Financeiro" with a dollar sign icon (e.g., DollarSign from lucide-react)
+   - "RH" with a users icon (e.g., Users from lucide-react)
+   - "Patrimônio" with a clipboard icon (e.g., ClipboardList from lucide-react)
+
+### Financeiro > Lançamentos Tab
+- A form with: Description (text), Value (R$ currency input), Date (date picker), Payment Method (dropdown: Dinheiro, Crédito Bancário, SICOOB, ITAÚ)
+- A table below listing all entries with columns: Description, Value, Date, Payment Method, Actions (edit/delete)
+- Total sum displayed at the bottom
+
+### Financeiro > Receita de Almoço Tab
+- A form with: Date, Qtd Almoços (number), Valor Total (R$), Kg Total (number), Qtd Marmitas (number)
+- Auto-calculated fields displayed as read-only: Ticket Médio = Valor Total / Qtd Almoços, Kg/Pessoa = Kg Total / Qtd Almoços
+- KPI cards at top: Dias Úteis no Mês, Média Diária de Receita
+- A table below listing all daily entries
+
+### Financeiro > Décimo Terceiro Tab
+- A table with: Employee Name, Total 13º Value, Payments (list of partial payments with date and amount), Balance (Total - Sum of Payments)
+- Balance should be color-coded: green if 0, red if negative (overpaid), yellow if positive (still owes)
+
+### RH > Férias Tab
+- A table with: Employee Name, Data Contratação, Início Férias, Fim Férias, Dias de Férias (auto-calculated), Valor Vendido, Valor a Receber
+- Button to add new vacation entry
+
+### Patrimônio > Contagem Tab
+- A form with: Date, Responsible Person (text)
+- A table of items: Item Name, Quantity, with ability to add rows
+- Historical view: list of past inventories by date
+
+## Problem 2: Kitchen Dynamic Pricing Not Visible
+
+The "Cardápio do Dia" tab does not show any price indicator. Today is Tuesday 2026-03-10, so the price should show R<LaTex>$ 57,90/kg.
+
+**What you must do:**
+- Add a visible badge/card at the top of the "Cardápio do Dia" tab showing the current day's price
+- Logic: If day is Wednesday (3), Friday (5), or Saturday (6) → show "R$</LaTex> 59,90/kg — Dia Premium (Sushi)" with a special color (e.g., gold/orange badge)
+- Otherwise → show "R$ 57,90/kg — Dia Normal" with a neutral color (e.g., blue/gray badge)
+
+## Problem 3: AI Suggestions Not Enhanced
+
+The "Sugestões IA" tab still only shows "Gerar Sugestões" with no indication of the new features.
+
+**What you must do:**
+- Add a section header or toggle for "Cardápio Balanceado (Low-Carb / Monjaro)" suggestions
+- When generating suggestions, the AI prompt should include instructions to: avoid dishes served in the last 7 days, suggest heavier dishes on premium days (Wed/Fri/Sat), and include a separate "Balanced Menu" section
+
+## IMPORTANT: Do NOT remove or modify any existing functionality. Only ADD the missing pieces described above. Preserve all existing modules, routes, and components exactly as they are.
