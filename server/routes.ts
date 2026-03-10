@@ -13,6 +13,8 @@ import {
   insertPaymentSchema, insertCustomerSchema, insertCategorySchema,
   insertStockMovementSchema, insertDishSchema, insertDailyMenuSchema,
   insertUserSchema, insertSupplierSchema,
+  insertFinancialEntrySchema, insertLunchRevenueSchema, insertThirteenthSalarySchema,
+  insertEmployeeVacationSchema, insertAssetCountSchema,
   users, products, orders, payments, customers, pushSubscriptions,
 } from "@shared/schema";
 
@@ -677,7 +679,19 @@ export async function registerRoutes(
     });
   });
 
-  app.post("/api/kitchen/ai-suggestions", requireModule("kitchen"), async (_req, res) => {
+  app.get("/api/kitchen/buffet-price", requireModule("kitchen"), (_req, res) => {
+    const now = new Date();
+    const dayOfWeek = now.getDay();
+    const isPremiumDay = [3, 5, 6].includes(dayOfWeek);
+    const dayNames = ["Domingo", "Segunda", "Terca", "Quarta", "Quinta", "Sexta", "Sabado"];
+    res.json({
+      pricePerKg: isPremiumDay ? "59.90" : "57.90",
+      dayOfWeek: dayNames[dayOfWeek],
+      isPremiumDay,
+    });
+  });
+
+  app.post("/api/kitchen/ai-suggestions", requireModule("kitchen"), async (req, res) => {
     try {
       const allProducts = await storage.getProducts();
       const availableIngredients = allProducts
@@ -685,9 +699,34 @@ export async function registerRoutes(
         .map(p => `${p.name} (${parseFloat(p.stockQty as string).toFixed(1)} ${p.unit})`)
         .join(", ");
 
+      const targetDate = req.body.date ? new Date(req.body.date) : new Date();
+      const dayOfWeek = targetDate.getDay();
+      const isPremiumDay = [3, 5, 6].includes(dayOfWeek);
+      const pricePerKg = isPremiumDay ? "59.90" : "57.90";
+      const dayNames = ["Domingo", "Segunda-feira", "Terca-feira", "Quarta-feira", "Quinta-feira", "Sexta-feira", "Sabado"];
+      const dayName = dayNames[dayOfWeek];
+
       if (!availableIngredients) {
-        return res.json({ suggestions: "Nenhum ingrediente em estoque para sugerir pratos." });
+        return res.json({ suggestions: "Nenhum ingrediente em estoque para sugerir pratos.", pricePerKg, dayOfWeek: dayName, isPremiumDay });
       }
+
+      const allMenus = await storage.getDailyMenus();
+      const recentMenus = allMenus.slice(0, 7);
+      const allDishes = await storage.getDishes();
+      const recentDishNames: string[] = [];
+      for (const menu of recentMenus) {
+        for (const dishId of (menu.dishIds || [])) {
+          const dish = allDishes.find(d => d.id === dishId);
+          if (dish) recentDishNames.push(dish.name);
+        }
+      }
+      const recentDishesStr = recentDishNames.length > 0
+        ? `Pratos servidos nos ultimos 7 dias (EVITAR repeticao): ${recentDishNames.join(", ")}.`
+        : "";
+
+      const premiumInstruction = isPremiumDay
+        ? `Hoje e ${dayName}, um dia PREMIUM (preco R$ ${pricePerKg}/kg). Sugira pratos mais elaborados e com ingredientes mais nobres/caros para justificar o preco maior.`
+        : `Hoje e ${dayName}, dia normal (preco R$ ${pricePerKg}/kg). Sugira pratos com bom custo-beneficio.`;
 
       const OpenAI = (await import("openai")).default;
       const openai = new OpenAI({
@@ -698,13 +737,39 @@ export async function registerRoutes(
       const completion = await openai.chat.completions.create({
         model: "gpt-4o",
         messages: [
-          { role: "system", content: "Voce e um chef consultor de restaurante brasileiro self-service (buffet por quilo). Responda em portugues do Brasil." },
-          { role: "user", content: `Sugira 3-5 pratos para o cardapio de hoje baseado nos ingredientes disponiveis: ${availableIngredients}. Para cada prato, inclua nome, descricao curta e ingredientes usados.` },
+          {
+            role: "system",
+            content: `Voce e um chef consultor de restaurante brasileiro self-service (buffet por quilo). Responda em portugues do Brasil. Formate a resposta com secoes claras usando titulos em negrito.`
+          },
+          {
+            role: "user",
+            content: `${premiumInstruction}
+
+${recentDishesStr}
+
+Ingredientes disponiveis no estoque: ${availableIngredients}
+
+Sugira o cardapio do dia organizado em 3 secoes:
+
+**CARDAPIO PRINCIPAL** (3-5 pratos principais do buffet)
+Para cada prato: nome, descricao curta, ingredientes usados.
+
+**CARDAPIO BALANCEADO** (2-3 opcoes low-carb e high-protein para publico fitness/Monjaro/Ozempic)
+Para cada opcao: nome, descricao, macros aproximados (proteina, carbs, gordura).
+
+**SOBREMESA/ACOMPANHAMENTO** (1-2 sugestoes)
+Sugestoes rapidas de sobremesa ou acompanhamento.`
+          },
         ],
-        max_completion_tokens: 500,
+        max_completion_tokens: 800,
       });
 
-      res.json({ suggestions: completion.choices[0]?.message?.content || "Sem sugestoes" });
+      res.json({
+        suggestions: completion.choices[0]?.message?.content || "Sem sugestoes",
+        pricePerKg,
+        dayOfWeek: dayName,
+        isPremiumDay,
+      });
     } catch (err: any) {
       res.json({ suggestions: `Erro ao gerar sugestoes: ${err.message}. Verifique a configuracao da API.` });
     }
@@ -777,6 +842,96 @@ export async function registerRoutes(
 
   app.get("/api/portal/vapid-key", (_req, res) => {
     res.json({ key: process.env.VAPID_PUBLIC_KEY || "" });
+  });
+
+  app.get("/api/financial-entries", requireModule("financeiro"), async (_req, res) => {
+    res.json(await storage.getFinancialEntries());
+  });
+  app.post("/api/financial-entries", requireModule("financeiro"), async (req, res) => {
+    const parsed = insertFinancialEntrySchema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ message: parsed.error.message });
+    res.json(await storage.createFinancialEntry(parsed.data));
+  });
+  app.patch("/api/financial-entries/:id", requireModule("financeiro"), async (req, res) => {
+    const updated = await storage.updateFinancialEntry(req.params.id, req.body);
+    if (!updated) return res.status(404).json({ message: "Lancamento nao encontrado" });
+    res.json(updated);
+  });
+  app.delete("/api/financial-entries/:id", requireModule("financeiro"), async (req, res) => {
+    await storage.deleteFinancialEntry(req.params.id);
+    res.json({ success: true });
+  });
+
+  app.get("/api/lunch-revenue", requireModule("financeiro"), async (_req, res) => {
+    res.json(await storage.getLunchRevenues());
+  });
+  app.post("/api/lunch-revenue", requireModule("financeiro"), async (req, res) => {
+    const parsed = insertLunchRevenueSchema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ message: parsed.error.message });
+    res.json(await storage.createLunchRevenue(parsed.data));
+  });
+  app.patch("/api/lunch-revenue/:id", requireModule("financeiro"), async (req, res) => {
+    const updated = await storage.updateLunchRevenue(req.params.id, req.body);
+    if (!updated) return res.status(404).json({ message: "Registro nao encontrado" });
+    res.json(updated);
+  });
+  app.delete("/api/lunch-revenue/:id", requireModule("financeiro"), async (req, res) => {
+    await storage.deleteLunchRevenue(req.params.id);
+    res.json({ success: true });
+  });
+
+  app.get("/api/thirteenth-salary", requireModule("financeiro"), async (_req, res) => {
+    res.json(await storage.getThirteenthSalaries());
+  });
+  app.post("/api/thirteenth-salary", requireModule("financeiro"), async (req, res) => {
+    const parsed = insertThirteenthSalarySchema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ message: parsed.error.message });
+    res.json(await storage.createThirteenthSalary(parsed.data));
+  });
+  app.patch("/api/thirteenth-salary/:id", requireModule("financeiro"), async (req, res) => {
+    const updated = await storage.updateThirteenthSalary(req.params.id, req.body);
+    if (!updated) return res.status(404).json({ message: "Registro nao encontrado" });
+    res.json(updated);
+  });
+  app.delete("/api/thirteenth-salary/:id", requireModule("financeiro"), async (req, res) => {
+    await storage.deleteThirteenthSalary(req.params.id);
+    res.json({ success: true });
+  });
+
+  app.get("/api/employee-vacations", requireModule("rh"), async (_req, res) => {
+    res.json(await storage.getEmployeeVacations());
+  });
+  app.post("/api/employee-vacations", requireModule("rh"), async (req, res) => {
+    const parsed = insertEmployeeVacationSchema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ message: parsed.error.message });
+    res.json(await storage.createEmployeeVacation(parsed.data));
+  });
+  app.patch("/api/employee-vacations/:id", requireModule("rh"), async (req, res) => {
+    const updated = await storage.updateEmployeeVacation(req.params.id, req.body);
+    if (!updated) return res.status(404).json({ message: "Registro nao encontrado" });
+    res.json(updated);
+  });
+  app.delete("/api/employee-vacations/:id", requireModule("rh"), async (req, res) => {
+    await storage.deleteEmployeeVacation(req.params.id);
+    res.json({ success: true });
+  });
+
+  app.get("/api/asset-counts", requireModule("patrimonio"), async (_req, res) => {
+    res.json(await storage.getAssetCounts());
+  });
+  app.post("/api/asset-counts", requireModule("patrimonio"), async (req, res) => {
+    const parsed = insertAssetCountSchema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ message: parsed.error.message });
+    res.json(await storage.createAssetCount(parsed.data));
+  });
+  app.patch("/api/asset-counts/:id", requireModule("patrimonio"), async (req, res) => {
+    const updated = await storage.updateAssetCount(req.params.id, req.body);
+    if (!updated) return res.status(404).json({ message: "Registro nao encontrado" });
+    res.json(updated);
+  });
+  app.delete("/api/asset-counts/:id", requireModule("patrimonio"), async (req, res) => {
+    await storage.deleteAssetCount(req.params.id);
+    res.json({ success: true });
   });
 
   app.get("/api/portal/subscription", requireCustomerAuth, async (req, res) => {

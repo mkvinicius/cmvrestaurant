@@ -16,31 +16,50 @@ import { useToast } from "@/hooks/use-toast";
 function AiSuggestionsPanel() {
   const [suggestions, setSuggestions] = useState("");
   const [loading, setLoading] = useState(false);
+  const [priceInfo, setPriceInfo] = useState<{ pricePerKg: string; dayOfWeek: string; isPremiumDay: boolean } | null>(null);
+
+  const { data: buffetPrice } = useQuery<{ pricePerKg: string; dayOfWeek: string; isPremiumDay: boolean }>({
+    queryKey: ["/api/kitchen/buffet-price"],
+    queryFn: async () => { const res = await fetch("/api/kitchen/buffet-price", { credentials: "include" }); return res.json(); },
+  });
 
   const generate = async () => {
     setLoading(true);
     try {
-      const res = await fetch("/api/kitchen/ai-suggestions", { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" } });
+      const res = await fetch("/api/kitchen/ai-suggestions", { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({}) });
       const data = await res.json();
       setSuggestions(data.suggestions || "Sem sugestoes");
+      if (data.pricePerKg) setPriceInfo({ pricePerKg: data.pricePerKg, dayOfWeek: data.dayOfWeek, isPremiumDay: data.isPremiumDay });
     } catch { setSuggestions("Erro ao conectar com o servidor."); }
     setLoading(false);
   };
+
+  const price = priceInfo || buffetPrice;
 
   return (
     <Card className="h-full flex flex-col">
       <CardHeader className="flex flex-row items-center justify-between p-3 md:p-6">
         <div>
           <CardTitle className="text-base md:text-lg flex items-center gap-2">
-            <Sparkles className="w-5 h-5 text-purple-500" /> Sugestões de Cardápio
+            <Sparkles className="w-5 h-5 text-purple-500" /> Sugestoes de Cardapio
           </CardTitle>
           <CardDescription className="text-xs md:text-sm">
             A IA sugere pratos com base nos ingredientes em estoque.
           </CardDescription>
+          {price && (
+            <div className="flex items-center gap-2 mt-2">
+              <Badge variant={price.isPremiumDay ? "default" : "secondary"} className={price.isPremiumDay ? "bg-amber-500 hover:bg-amber-600" : ""} data-testid="badge-buffet-price">
+                R$ {price.pricePerKg}/kg
+              </Badge>
+              <span className="text-xs text-muted-foreground" data-testid="text-day-of-week">
+                {price.dayOfWeek} {price.isPremiumDay ? "(Dia Premium)" : ""}
+              </span>
+            </div>
+          )}
         </div>
         <Button onClick={generate} disabled={loading} size="sm" data-testid="button-ai-suggestions">
           {loading ? <Loader2 className="w-4 h-4 animate-spin mr-1" /> : <Sparkles className="w-4 h-4 mr-1" />}
-          {loading ? "Gerando..." : "Gerar Sugestões"}
+          {loading ? "Gerando..." : "Gerar Sugestoes"}
         </Button>
       </CardHeader>
       <CardContent className="flex-1 overflow-auto p-3 md:p-6 md:pt-0">
@@ -49,7 +68,13 @@ function AiSuggestionsPanel() {
         ) : (
           <div className="flex flex-col items-center justify-center h-full text-center py-12">
             <Sparkles className="w-10 h-10 text-muted-foreground/20 mb-3" />
-            <p className="text-sm text-muted-foreground">Clique em "Gerar Sugestões" para receber recomendações de pratos com base no estoque atual.</p>
+            <p className="text-sm text-muted-foreground">Clique em "Gerar Sugestoes" para receber recomendacoes de pratos com base no estoque atual.</p>
+            {price && (
+              <p className="text-xs text-muted-foreground mt-2">
+                Preco do buffet hoje ({price.dayOfWeek}): <strong>R$ {price.pricePerKg}/kg</strong>
+                {price.isPremiumDay && " - Dia Premium com pratos mais elaborados"}
+              </p>
+            )}
           </div>
         )}
       </CardContent>

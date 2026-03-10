@@ -20,7 +20,8 @@ import {
   Shield, Users, Activity, BarChart3, Plus, Edit2, UserPlus,
   UserCheck, UserX, Lock, Eye, Package, ShoppingCart,
   DollarSign, TrendingUp, Clock, Search, Loader2, Monitor, Scale, ChefHat,
-  KeyRound, Copy, Trash2, CheckCircle2, XCircle, Timer, Instagram, Send, Bell
+  KeyRound, Copy, Trash2, CheckCircle2, XCircle, Timer, Instagram, Send, Bell,
+  UserCog, ClipboardList
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -31,6 +32,9 @@ const MODULE_OPTIONS = [
   { value: "kitchen", label: "Cozinha", icon: ChefHat },
   { value: "customers", label: "Clientes", icon: Users },
   { value: "closing", label: "Fechamento", icon: BarChart3 },
+  { value: "financeiro", label: "Financeiro", icon: DollarSign },
+  { value: "rh", label: "RH", icon: UserCog },
+  { value: "patrimonio", label: "Patrimonio", icon: ClipboardList },
 ] as const;
 
 export default function AdminPage() {

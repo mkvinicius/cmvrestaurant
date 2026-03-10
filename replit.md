@@ -48,7 +48,8 @@ client/src/
 ## Database Tables
 
 users, categories, suppliers, products, orders, order_items, payments, customers,
-stock_movements, activity_logs, dishes, daily_menus, sync_events, registration_tokens, push_subscriptions
+stock_movements, activity_logs, dishes, daily_menus, sync_events, registration_tokens, push_subscriptions,
+financial_entries, lunch_revenue, thirteenth_salary, employee_vacations, asset_counts
 
 ## Key Features
 
@@ -60,7 +61,7 @@ stock_movements, activity_logs, dishes, daily_menus, sync_events, registration_t
   - Cookie secure flag enabled in production
   - Frontend: AuthProvider context, ProtectedRouter redirects to LoginPage if unauthenticated
 - **Module Permissions**: Granular per-user module access control
-  - Modules: cashier, scale, inventory, kitchen, customers, closing (defined in ALL_MODULES)
+  - Modules: cashier, scale, inventory, kitchen, customers, closing, financeiro, rh, patrimonio (defined in ALL_MODULES)
   - `users.allowedModules` TEXT[] column — admin role bypasses checks (has all modules)
   - Backend: `requireModule(name)` middleware on module-specific API routes
   - Frontend: `hasModuleAccess(user, module)` helper in Layout, App.tsx, Dashboard
@@ -93,7 +94,16 @@ stock_movements, activity_logs, dishes, daily_menus, sync_events, registration_t
   - Suppliers: CRUD with CNPJ, phone, email, linked product count
   - Stock Movements: full history with type/product filters
   - Reports: CMV dashboard, stock valuation, low stock alerts, AI analysis
+- **Financeiro**: 3-tab module (Lançamentos, Receita de Almoço, Décimo Terceiro)
+  - Lançamentos: Financial entries with description, value, date, payment method (Dinheiro/Crédito Bancário/SICOOB/ITAÚ)
+  - Receita de Almoço: Daily lunch control with auto-calculated KPIs (ticket médio, kg/pessoa, média diária)
+  - Décimo Terceiro: 13th salary tracking with balance calculation
+- **RH**: Employee vacation management (hire date, vacation period, sold days value)
+- **Patrimônio**: Periodic utensil/asset inventory counts (item, quantity, responsible person, date)
 - **Kitchen**: Dish management + daily menu builder + AI suggestions tab
+  - Dynamic pricing: R$ 57,90/kg normal days, R$ 59,90/kg on Wed/Fri/Sat (premium days)
+  - AI avoids repeating dishes from last 7 days, suggests premium dishes on premium days
+  - "Cardápio Balanceado" section for low-carb/high-protein (Monjaro/Ozempic audience)
 - **Customer Management**: Full CRUD with CPF + phone uniqueness, duplicate detection
 - **Daily Closing**: Sales summary grouped by payment method
 - **Offline-first**: Real navigator.onLine detection, sync queue for pending actions

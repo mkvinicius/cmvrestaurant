@@ -3,7 +3,7 @@ import { db } from "./db";
 import {
   users, products, orders, orderItems, payments, customers,
   categories, stockMovements, activityLogs, dishes, dailyMenus, syncEvents, suppliers,
-  registrationTokens,
+  registrationTokens, financialEntries, lunchRevenue, thirteenthSalary, employeeVacations, assetCounts,
   type User, type InsertUser,
   type Product, type InsertProduct,
   type Order, type InsertOrder,
@@ -17,6 +17,11 @@ import {
   type DailyMenu, type InsertDailyMenu,
   type ActivityLog,
   type RegistrationToken,
+  type FinancialEntry, type InsertFinancialEntry,
+  type LunchRevenue, type InsertLunchRevenue,
+  type ThirteenthSalary, type InsertThirteenthSalary,
+  type EmployeeVacation, type InsertEmployeeVacation,
+  type AssetCount, type InsertAssetCount,
 } from "@shared/schema";
 
 export interface IStorage {
@@ -88,6 +93,31 @@ export interface IStorage {
   createRegistrationToken(token: { code: string; expiresAt: Date; createdBy: string }): Promise<RegistrationToken>;
   markTokenUsed(id: string, usedBy: string): Promise<void>;
   deleteRegistrationToken(id: string): Promise<void>;
+
+  getFinancialEntries(): Promise<FinancialEntry[]>;
+  createFinancialEntry(entry: InsertFinancialEntry): Promise<FinancialEntry>;
+  updateFinancialEntry(id: string, data: Partial<InsertFinancialEntry>): Promise<FinancialEntry | undefined>;
+  deleteFinancialEntry(id: string): Promise<void>;
+
+  getLunchRevenues(): Promise<LunchRevenue[]>;
+  createLunchRevenue(entry: InsertLunchRevenue): Promise<LunchRevenue>;
+  updateLunchRevenue(id: string, data: Partial<InsertLunchRevenue>): Promise<LunchRevenue | undefined>;
+  deleteLunchRevenue(id: string): Promise<void>;
+
+  getThirteenthSalaries(): Promise<ThirteenthSalary[]>;
+  createThirteenthSalary(entry: InsertThirteenthSalary): Promise<ThirteenthSalary>;
+  updateThirteenthSalary(id: string, data: Partial<InsertThirteenthSalary>): Promise<ThirteenthSalary | undefined>;
+  deleteThirteenthSalary(id: string): Promise<void>;
+
+  getEmployeeVacations(): Promise<EmployeeVacation[]>;
+  createEmployeeVacation(entry: InsertEmployeeVacation): Promise<EmployeeVacation>;
+  updateEmployeeVacation(id: string, data: Partial<InsertEmployeeVacation>): Promise<EmployeeVacation | undefined>;
+  deleteEmployeeVacation(id: string): Promise<void>;
+
+  getAssetCounts(): Promise<AssetCount[]>;
+  createAssetCount(entry: InsertAssetCount): Promise<AssetCount>;
+  updateAssetCount(id: string, data: Partial<InsertAssetCount>): Promise<AssetCount | undefined>;
+  deleteAssetCount(id: string): Promise<void>;
 
   getDailySalesSummary(date: string): Promise<{ method: string; total: string; count: number }[]>;
 
@@ -470,6 +500,81 @@ export class DatabaseStorage implements IStorage {
 
   async deleteRegistrationToken(id: string): Promise<void> {
     await db.delete(registrationTokens).where(eq(registrationTokens.id, id));
+  }
+
+  async getFinancialEntries(): Promise<FinancialEntry[]> {
+    return db.select().from(financialEntries).orderBy(desc(financialEntries.createdAt));
+  }
+  async createFinancialEntry(entry: InsertFinancialEntry): Promise<FinancialEntry> {
+    const [created] = await db.insert(financialEntries).values(entry).returning();
+    return created;
+  }
+  async updateFinancialEntry(id: string, data: Partial<InsertFinancialEntry>): Promise<FinancialEntry | undefined> {
+    const [updated] = await db.update(financialEntries).set(data).where(eq(financialEntries.id, id)).returning();
+    return updated;
+  }
+  async deleteFinancialEntry(id: string): Promise<void> {
+    await db.delete(financialEntries).where(eq(financialEntries.id, id));
+  }
+
+  async getLunchRevenues(): Promise<LunchRevenue[]> {
+    return db.select().from(lunchRevenue).orderBy(desc(lunchRevenue.date));
+  }
+  async createLunchRevenue(entry: InsertLunchRevenue): Promise<LunchRevenue> {
+    const [created] = await db.insert(lunchRevenue).values(entry).returning();
+    return created;
+  }
+  async updateLunchRevenue(id: string, data: Partial<InsertLunchRevenue>): Promise<LunchRevenue | undefined> {
+    const [updated] = await db.update(lunchRevenue).set(data).where(eq(lunchRevenue.id, id)).returning();
+    return updated;
+  }
+  async deleteLunchRevenue(id: string): Promise<void> {
+    await db.delete(lunchRevenue).where(eq(lunchRevenue.id, id));
+  }
+
+  async getThirteenthSalaries(): Promise<ThirteenthSalary[]> {
+    return db.select().from(thirteenthSalary).orderBy(thirteenthSalary.employeeName);
+  }
+  async createThirteenthSalary(entry: InsertThirteenthSalary): Promise<ThirteenthSalary> {
+    const [created] = await db.insert(thirteenthSalary).values(entry).returning();
+    return created;
+  }
+  async updateThirteenthSalary(id: string, data: Partial<InsertThirteenthSalary>): Promise<ThirteenthSalary | undefined> {
+    const [updated] = await db.update(thirteenthSalary).set(data).where(eq(thirteenthSalary.id, id)).returning();
+    return updated;
+  }
+  async deleteThirteenthSalary(id: string): Promise<void> {
+    await db.delete(thirteenthSalary).where(eq(thirteenthSalary.id, id));
+  }
+
+  async getEmployeeVacations(): Promise<EmployeeVacation[]> {
+    return db.select().from(employeeVacations).orderBy(employeeVacations.employeeName);
+  }
+  async createEmployeeVacation(entry: InsertEmployeeVacation): Promise<EmployeeVacation> {
+    const [created] = await db.insert(employeeVacations).values(entry).returning();
+    return created;
+  }
+  async updateEmployeeVacation(id: string, data: Partial<InsertEmployeeVacation>): Promise<EmployeeVacation | undefined> {
+    const [updated] = await db.update(employeeVacations).set(data).where(eq(employeeVacations.id, id)).returning();
+    return updated;
+  }
+  async deleteEmployeeVacation(id: string): Promise<void> {
+    await db.delete(employeeVacations).where(eq(employeeVacations.id, id));
+  }
+
+  async getAssetCounts(): Promise<AssetCount[]> {
+    return db.select().from(assetCounts).orderBy(desc(assetCounts.date));
+  }
+  async createAssetCount(entry: InsertAssetCount): Promise<AssetCount> {
+    const [created] = await db.insert(assetCounts).values(entry).returning();
+    return created;
+  }
+  async updateAssetCount(id: string, data: Partial<InsertAssetCount>): Promise<AssetCount | undefined> {
+    const [updated] = await db.update(assetCounts).set(data).where(eq(assetCounts.id, id)).returning();
+    return updated;
+  }
+  async deleteAssetCount(id: string): Promise<void> {
+    await db.delete(assetCounts).where(eq(assetCounts.id, id));
   }
 }
 

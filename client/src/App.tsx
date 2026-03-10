@@ -14,6 +14,9 @@ import Kitchen from "@/pages/kitchen";
 import Customers from "@/pages/customers";
 import Closing from "@/pages/closing";
 import AdminPage from "@/pages/admin";
+import Financeiro from "@/pages/financeiro";
+import RH from "@/pages/rh";
+import Patrimonio from "@/pages/patrimonio";
 import LoginPage from "@/pages/login";
 import PortalPage from "@/pages/portal";
 import CustomerApp from "@/pages/customer-app";
@@ -66,6 +69,9 @@ function ProtectedRouter() {
       <Route path="/kitchen">{() => <ProtectedModule moduleName="kitchen" component={Kitchen} />}</Route>
       <Route path="/customers">{() => <ProtectedModule moduleName="customers" component={Customers} />}</Route>
       <Route path="/closing">{() => <ProtectedModule moduleName="closing" component={Closing} />}</Route>
+      <Route path="/financeiro">{() => <ProtectedModule moduleName="financeiro" component={Financeiro} />}</Route>
+      <Route path="/rh">{() => <ProtectedModule moduleName="rh" component={RH} />}</Route>
+      <Route path="/patrimonio">{() => <ProtectedModule moduleName="patrimonio" component={Patrimonio} />}</Route>
       <Route path="/admin" component={AdminPage} />
       <Route component={NotFound} />
     </Switch>

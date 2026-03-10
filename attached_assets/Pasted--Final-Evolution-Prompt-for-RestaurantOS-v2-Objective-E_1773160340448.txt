@@ -1,0 +1,55 @@
+# Final Evolution Prompt for RestaurantOS (v2)
+
+**Objective:** Evolve the existing RestaurantOS application by adding new modules based on Excel spreadsheet logic and implementing missing features in the current modules. **Do not overwrite or remove any existing functionality.** Analyze the current codebase and build upon it.
+
+## Phase 1: Create New Core Modules (from Excel Logic)
+
+Based on the user's Excel sheets, create the following new top-level modules. Add them to the main navigation sidebar.
+
+### 1. New Module: "Financeiro"
+- Create a new module accessible from the sidebar named "Financeiro".
+- Inside "Financeiro", create three sub-tabs:
+    - **"Lançamentos":** A screen to register all payments. It should have fields for `Description` (e.g., "MINERVA", "WILMA MURATO"), `Value` (R<LaTex>$), `Date`, and `Payment Method`. The `Payment Method` should be a dropdown with options: `Dinheiro`, `Crédito Bancário`, `SICOOB`, `ITAÚ`.
+    - **"Receita de Almoço":** A daily control screen. It needs fields for `Date`, `Qtd Almoços`, `Valor Total (R$</LaTex>)`. From these, automatically calculate and display: `Ticket Médio` (`Valor Total` / `Qtd Almoços`), `Kg Total`, `Kg/Pessoa`, and `Qtd Marmitas`. Also, display KPIs like `Dias Úteis no Mês` and `Média Diária de Receita`.
+    - **"Décimo Terceiro":** A screen to track 13th salary payments for employees. It needs a table with `Employee Name`, `Total Value`, `Amount Paid`, and a calculated `Balance`.
+
+### 2. New Module: "RH"
+- Create a new module accessible from the sidebar named "RH".
+- Inside "RH", create one sub-tab:
+    - **"Férias":** A screen to schedule employee vacations. It needs a table with `Employee Name`, `Contratação Date`, `Início Férias`, `Fim Férias`, and `Valor Vendido`.
+
+### 3. New Module: "Patrimônio"
+- Create a new module accessible from the sidebar named "Patrimônio".
+- Inside "Patrimônio", create one sub-tab:
+    - **"Contagem":** A screen for periodic inventory of utensils. It needs fields for `Date`, `Item` (e.g., "Garfo/Faca Alumínio", "Garfo/Faca Tradicional"), `Quantity`, `Responsible Person`.
+
+## Phase 2: Enhance Existing Modules
+
+Implement the following missing features in the modules that are already built.
+
+### 1. In "Cozinha" Module:
+- **Dynamic Pricing:** Implement the logic for the buffet price. The default price is R<LaTex>$ 57,90/kg. On Wednesdays, Fridays, and Saturdays, the price must automatically change to R$</LaTex> 59,90/kg.
+- **AI Menu Intelligence:** Enhance the existing "Sugestões IA" tab. The AI should:
+    - Avoid repeating dishes too often within a 7-day period.
+    - Suggest "heavier" (more expensive ingredient) dishes on Wednesdays, Fridays, and Saturdays to align with the higher price.
+    - Include a new category of suggestions for a "Cardápio Balanceado" (Balanced Menu) targeting the "Monjaro/Ozempic" audience (low-carb, high-protein options).
+
+### 2. In "Caixa" (Cashier) Module:
+- **Change Calculation:** When payment method is `Dinheiro`, add a field for "Valor Recebido" and automatically calculate and display the "Troco".
+- **Keyboard Shortcuts:** Implement shortcuts: F2 for `Dinheiro`, F3 for `Cartão`, F4 for `PIX`.
+- **Receipt Printing:** After a payment is completed, show a modal with a non-fiscal receipt simulation that can be printed.
+
+### 3. In "Estoque" (Inventory) Module:
+- **Barcode Scanner:** In the "Novo Produto" and "Movimentação" views, add a button to activate the device's camera for barcode/QR code scanning to automatically fill the product code.
+- **AI CMV Analysis:** In the "Relatórios" tab, add a new report called "Análise de Custo de Mercadoria Vendida (CMV)" that uses AI to analyze sales vs. cost and provide insights.
+
+### 4. In "Clientes" and "/portal" (Customer Portal):
+- **Document Upload:** In the "Novo Cadastro" form (on `/portal`), add a field for the user to upload a document (e.g., a picture of their ID). The system should check for duplicate CPF/Telefone numbers.
+- **Post-Login Dashboard:** After a client logs in on `/portal` (via "Consultar Cadastro"), show them a dashboard with:
+    - Their personal QR Code for quick identification at the cashier.
+    - Their consumption history.
+- **Stripe Integration:** On the client's dashboard, add a section for "Assinatura Mensal" (Monthly Subscription) and integrate Stripe for recurring payments.
+
+## Final Instruction
+
+Preserve all existing data and functionality. The goal is to **add** these features, making the application more complete. Start with Phase 1 and then proceed to Phase 2. Let me know if you have any questions before you begin building.

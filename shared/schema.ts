@@ -10,7 +10,7 @@ export const orderStatusEnum = pgEnum("order_status", ["OPEN", "READY_TO_PAY", "
 export const paymentMethodEnum = pgEnum("payment_method", ["CASH", "CREDIT", "PIX"]);
 export const stockMovementTypeEnum = pgEnum("stock_movement_type", ["IN", "OUT", "ADJUSTMENT"]);
 
-export const ALL_MODULES = ["cashier", "scale", "inventory", "kitchen", "customers", "closing"] as const;
+export const ALL_MODULES = ["cashier", "scale", "inventory", "kitchen", "customers", "closing", "financeiro", "rh", "patrimonio"] as const;
 export type AppModule = typeof ALL_MODULES[number];
 
 export const users = pgTable("users", {
@@ -294,5 +294,68 @@ export type InsertDailyMenu = z.infer<typeof insertDailyMenuSchema>;
 export type DailyMenu = typeof dailyMenus.$inferSelect;
 export type ActivityLog = typeof activityLogs.$inferSelect;
 export type RegistrationToken = typeof registrationTokens.$inferSelect;
+
+export const financialEntries = pgTable("financial_entries", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  description: text("description").notNull(),
+  value: numeric("value", { precision: 10, scale: 2 }).notNull(),
+  date: text("date").notNull(),
+  paymentMethod: text("payment_method").notNull(),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const lunchRevenue = pgTable("lunch_revenue", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  date: text("date").notNull().unique(),
+  lunchCount: integer("lunch_count").notNull(),
+  totalValue: numeric("total_value", { precision: 10, scale: 2 }).notNull(),
+  totalKg: numeric("total_kg", { precision: 10, scale: 3 }),
+  marmitaCount: integer("marmita_count"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const thirteenthSalary = pgTable("thirteenth_salary", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  employeeName: text("employee_name").notNull(),
+  totalValue: numeric("total_value", { precision: 10, scale: 2 }).notNull(),
+  amountPaid: numeric("amount_paid", { precision: 10, scale: 2 }).notNull().default("0"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const employeeVacations = pgTable("employee_vacations", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  employeeName: text("employee_name").notNull(),
+  hireDate: text("hire_date").notNull(),
+  startDate: text("start_date").notNull(),
+  endDate: text("end_date").notNull(),
+  soldValue: numeric("sold_value", { precision: 10, scale: 2 }),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const assetCounts = pgTable("asset_counts", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  date: text("date").notNull(),
+  itemName: text("item_name").notNull(),
+  quantity: integer("quantity").notNull(),
+  responsiblePerson: text("responsible_person").notNull(),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const insertFinancialEntrySchema = createInsertSchema(financialEntries).omit({ id: true, createdAt: true });
+export const insertLunchRevenueSchema = createInsertSchema(lunchRevenue).omit({ id: true, createdAt: true });
+export const insertThirteenthSalarySchema = createInsertSchema(thirteenthSalary).omit({ id: true, createdAt: true });
+export const insertEmployeeVacationSchema = createInsertSchema(employeeVacations).omit({ id: true, createdAt: true });
+export const insertAssetCountSchema = createInsertSchema(assetCounts).omit({ id: true, createdAt: true });
+
+export type InsertFinancialEntry = z.infer<typeof insertFinancialEntrySchema>;
+export type FinancialEntry = typeof financialEntries.$inferSelect;
+export type InsertLunchRevenue = z.infer<typeof insertLunchRevenueSchema>;
+export type LunchRevenue = typeof lunchRevenue.$inferSelect;
+export type InsertThirteenthSalary = z.infer<typeof insertThirteenthSalarySchema>;
+export type ThirteenthSalary = typeof thirteenthSalary.$inferSelect;
+export type InsertEmployeeVacation = z.infer<typeof insertEmployeeVacationSchema>;
+export type EmployeeVacation = typeof employeeVacations.$inferSelect;
+export type InsertAssetCount = z.infer<typeof insertAssetCountSchema>;
+export type AssetCount = typeof assetCounts.$inferSelect;
 
 export * from "./models/chat";
