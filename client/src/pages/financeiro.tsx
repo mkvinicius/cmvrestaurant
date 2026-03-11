@@ -22,10 +22,7 @@ import { Plus, Edit, Trash2 } from "lucide-react";
 import type {
   FinancialEntry, LunchRevenue, ThirteenthSalary,
 } from "@shared/schema";
-
-function formatBRL(v: string | number | null | undefined): string {
-  return `R$ ${parseFloat(String(v || "0")).toFixed(2).replace(".", ",")}`;
-}
+import { formatBRL } from "@/lib/utils";
 
 function getBusinessDaysInMonth(year: number, month: number): number {
   let count = 0;
@@ -53,16 +50,19 @@ function LancamentosTab() {
   const createMut = useMutation({
     mutationFn: async (data: any) => { const res = await apiRequest("POST", "/api/financial-entries", data); return res.json(); },
     onSuccess: () => { invalidate(); setIsOpen(false); toast({ title: "Lançamento criado" }); },
+    onError: (err: any) => { toast({ title: "Erro ao criar lançamento", description: err.message, variant: "destructive" }); },
   });
 
   const updateMut = useMutation({
     mutationFn: async ({ id, data }: { id: string; data: any }) => { const res = await apiRequest("PATCH", `/api/financial-entries/${id}`, data); return res.json(); },
     onSuccess: () => { invalidate(); setIsOpen(false); setEditing(null); toast({ title: "Lançamento atualizado" }); },
+    onError: (err: any) => { toast({ title: "Erro ao atualizar", description: err.message, variant: "destructive" }); },
   });
 
   const deleteMut = useMutation({
     mutationFn: async (id: string) => { await apiRequest("DELETE", `/api/financial-entries/${id}`); },
     onSuccess: () => { invalidate(); toast({ title: "Lançamento removido" }); },
+    onError: (err: any) => { toast({ title: "Erro ao remover", description: err.message, variant: "destructive" }); },
   });
 
   const total = useMemo(() => entries.reduce((sum, e) => sum + parseFloat(String(e.value || "0")), 0), [entries]);
@@ -208,16 +208,19 @@ function ReceitaAlmocoTab() {
   const createMut = useMutation({
     mutationFn: async (data: any) => { const res = await apiRequest("POST", "/api/lunch-revenue", data); return res.json(); },
     onSuccess: () => { invalidate(); setIsOpen(false); toast({ title: "Receita registrada" }); },
+    onError: (err: any) => { toast({ title: "Erro ao registrar receita", description: err.message, variant: "destructive" }); },
   });
 
   const updateMut = useMutation({
     mutationFn: async ({ id, data }: { id: string; data: any }) => { const res = await apiRequest("PATCH", `/api/lunch-revenue/${id}`, data); return res.json(); },
     onSuccess: () => { invalidate(); setIsOpen(false); setEditing(null); toast({ title: "Receita atualizada" }); },
+    onError: (err: any) => { toast({ title: "Erro ao atualizar receita", description: err.message, variant: "destructive" }); },
   });
 
   const deleteMut = useMutation({
     mutationFn: async (id: string) => { await apiRequest("DELETE", `/api/lunch-revenue/${id}`); },
     onSuccess: () => { invalidate(); toast({ title: "Receita removida" }); },
+    onError: (err: any) => { toast({ title: "Erro ao remover receita", description: err.message, variant: "destructive" }); },
   });
 
   const now = new Date();
@@ -407,16 +410,19 @@ function DecimoTerceiroTab() {
   const createMut = useMutation({
     mutationFn: async (data: any) => { const res = await apiRequest("POST", "/api/thirteenth-salary", data); return res.json(); },
     onSuccess: () => { invalidate(); setIsOpen(false); toast({ title: "Registro criado" }); },
+    onError: (err: any) => { toast({ title: "Erro ao criar registro", description: err.message, variant: "destructive" }); },
   });
 
   const updateMut = useMutation({
     mutationFn: async ({ id, data }: { id: string; data: any }) => { const res = await apiRequest("PATCH", `/api/thirteenth-salary/${id}`, data); return res.json(); },
     onSuccess: () => { invalidate(); setIsOpen(false); setEditing(null); toast({ title: "Registro atualizado" }); },
+    onError: (err: any) => { toast({ title: "Erro ao atualizar registro", description: err.message, variant: "destructive" }); },
   });
 
   const deleteMut = useMutation({
     mutationFn: async (id: string) => { await apiRequest("DELETE", `/api/thirteenth-salary/${id}`); },
     onSuccess: () => { invalidate(); toast({ title: "Registro removido" }); },
+    onError: (err: any) => { toast({ title: "Erro ao remover registro", description: err.message, variant: "destructive" }); },
   });
 
   const openCreate = () => {

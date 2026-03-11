@@ -3,7 +3,7 @@ import { Layout } from "@/components/layout";
 import { api, type Product, type Category, type Supplier, type StockMovement, type InventoryReport, type UnitType } from "@/lib/api";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/use-auth";
-import { cn } from "@/lib/utils";
+import { cn, formatBRL } from "@/lib/utils";
 import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from "@/components/ui/table";
@@ -107,10 +107,6 @@ const categoryLabels: Record<string, string> = {
 const movementTypeLabels: Record<string, string> = {
   IN: "Entrada", OUT: "Saida", ADJUSTMENT: "Ajuste",
 };
-
-function formatBRL(v: string | number | null | undefined): string {
-  return `R$ ${parseFloat(String(v || "0")).toFixed(2).replace(".", ",")}`;
-}
 
 function ProductsTab({ products, categories, suppliers }: { products: Product[]; categories: Category[]; suppliers: Supplier[] }) {
   const queryClient = useQueryClient();

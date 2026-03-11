@@ -4,7 +4,7 @@ import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { requireAuth, requireAdmin, requireModule, requireCustomerAuth } from "./auth";
 import { db } from "./db";
-import { sql, gte, eq } from "drizzle-orm";
+import { sql, eq, gte } from "drizzle-orm";
 import multer from "multer";
 import path from "path";
 import fs from "fs";
@@ -234,7 +234,7 @@ export async function registerRoutes(
     res.json(prods);
   });
 
-  app.post("/api/products", async (req, res) => {
+  app.post("/api/products", requireModule("inventory"), async (req, res) => {
     const parsed = insertProductSchema.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ message: parsed.error.message });
     const product = await storage.createProduct(parsed.data);
@@ -242,14 +242,14 @@ export async function registerRoutes(
     res.status(201).json(product);
   });
 
-  app.patch("/api/products/:id", async (req, res) => {
+  app.patch("/api/products/:id", requireModule("inventory"), async (req, res) => {
     const product = await storage.updateProduct(req.params.id, req.body);
-    if (!product) return res.status(404).json({ message: "Product not found" });
+    if (!product) return res.status(404).json({ message: "Produto não encontrado" });
     await storage.createActivityLog({ action: "UPDATE", entity: "product", entityId: product.id, details: product.name });
     res.json(product);
   });
 
-  app.delete("/api/products/:id", async (req, res) => {
+  app.delete("/api/products/:id", requireModule("inventory"), async (req, res) => {
     await storage.deleteProduct(req.params.id);
     await storage.createActivityLog({ action: "DELETE", entity: "product", entityId: req.params.id });
     res.status(204).send();
@@ -541,7 +541,7 @@ export async function registerRoutes(
       details: "Removeu contra-senha",
       userId: (req.user as any)?.id,
     });
-    res.json({ ok: true });
+    res.status(204).send();
   });
 
   app.get("/api/dishes", requireModule("kitchen"), async (_req, res) => {
@@ -1014,7 +1014,11 @@ Sugestoes rapidas de sobremesa ou acompanhamento.`
         const sig = req.headers["stripe-signature"] as string;
         event = stripe.webhooks.constructEvent(req.body, sig, webhookSecret);
       } else {
-        event = typeof req.body === "string" ? JSON.parse(req.body) : req.body;
+        try {
+          event = typeof req.body === "string" ? JSON.parse(req.body) : req.body;
+        } catch {
+          return res.status(400).json({ message: "Payload JSON inválido" });
+        }
       }
 
       switch (event.type) {
@@ -1055,7 +1059,7 @@ Sugestoes rapidas de sobremesa ou acompanhamento.`
       }
       res.json({ received: true });
     } catch (err: any) {
-      res.status(400).json({ error: err.message });
+      res.status(400).json({ message: err.message });
     }
   });
 

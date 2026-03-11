@@ -15,6 +15,7 @@ import {
   FileCheck, Loader2, Phone, Eye, EyeOff, CheckCircle2, AlertCircle
 } from "lucide-react";
 import QRCode from "qrcode";
+import { formatBRL } from "@/lib/utils";
 
 interface CustomerProfile {
   id: string;
@@ -54,10 +55,6 @@ async function fetchCustomer(url: string): Promise<Response> {
     throw new Error(body.message || res.statusText);
   }
   return res;
-}
-
-function formatBRL(v: string | number): string {
-  return `R$ ${parseFloat(String(v || "0")).toFixed(2).replace(".", ",")}`;
 }
 
 function LoginScreen({ onLogin }: { onLogin: () => void }) {

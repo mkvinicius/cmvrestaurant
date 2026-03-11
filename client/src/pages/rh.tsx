@@ -14,6 +14,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Plus, Edit, Trash2, Loader2 } from "lucide-react";
+import { formatBRL } from "@/lib/utils";
 
 interface EmployeeVacation {
   id: string;
@@ -23,10 +24,6 @@ interface EmployeeVacation {
   endDate: string;
   soldValue: string | null;
   createdAt: string;
-}
-
-function formatBRL(v: string | number | null | undefined): string {
-  return `R$ ${parseFloat(String(v || "0")).toFixed(2).replace(".", ",")}`;
 }
 
 export default function RHPage() {

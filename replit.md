@@ -23,6 +23,7 @@ server/
 client/src/
   lib/
     api.ts             - Frontend API helper + TypeScript types (all fetch use credentials)
+    utils.ts           - Shared utilities (formatBRL, formatCpf, formatPhone, displayCpf, displayPhone, cn)
     store.ts           - Zustand store (station, online/offline, sync queue)
     queryClient.ts     - TanStack Query client setup
   hooks/
@@ -63,7 +64,7 @@ financial_entries, lunch_revenue, thirteenth_salary, employee_vacations, asset_c
 - **Module Permissions**: Granular per-user module access control
   - Modules: cashier, scale, inventory, kitchen, customers, closing, financeiro, rh, patrimonio (defined in ALL_MODULES)
   - `users.allowedModules` TEXT[] column — admin role bypasses checks (has all modules)
-  - Backend: `requireModule(name)` middleware on module-specific API routes
+  - Backend: `requireModule(name)` middleware on module-specific API routes (product CRUD write ops protected by inventory module; GET /api/products shared cross-module)
   - Frontend: `hasModuleAccess(user, module)` helper in Layout, App.tsx, Dashboard
 - **Admin Panel**: System stats, user CRUD, activity logs, registration tokens, Instagram mock
   - Instagram tab: simulates Instagram post + sends push notifications to subscribed customers

@@ -2,7 +2,7 @@ import { eq, desc, and, gte, lte, sql } from "drizzle-orm";
 import { db } from "./db";
 import {
   users, products, orders, orderItems, payments, customers,
-  categories, stockMovements, activityLogs, dishes, dailyMenus, syncEvents, suppliers,
+  categories, stockMovements, activityLogs, dishes, dailyMenus, suppliers,
   registrationTokens, financialEntries, lunchRevenue, thirteenthSalary, employeeVacations, assetCounts,
   type User, type InsertUser,
   type Product, type InsertProduct,

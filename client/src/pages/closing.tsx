@@ -9,6 +9,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { Loader2, TrendingUp, CreditCard, Banknote, QrCode, Receipt } from "lucide-react";
+import { formatBRL } from "@/lib/utils";
 
 const methodLabels: Record<string, string> = {
   CASH: "Dinheiro",
@@ -28,13 +29,6 @@ export default function ClosingPage() {
     queryKey: ["/api/orders"],
     queryFn: () => api.getAllOrders(),
   });
-
-  const formatCurrency = (value: string | number) => {
-    return new Intl.NumberFormat("pt-BR", {
-      style: "currency",
-      currency: "BRL",
-    }).format(Number(value));
-  };
 
   const getMethodIcon = (method: string) => {
     switch (method) {
@@ -98,7 +92,7 @@ export default function ClosingPage() {
                 <TrendingUp className="h-4 w-4 text-primary" />
               </CardHeader>
               <CardContent className="p-3 md:p-6 pt-0">
-                <div className="text-2xl font-bold text-primary">{formatCurrency(grandTotal)}</div>
+                <div className="text-2xl font-bold text-primary">{formatBRL(grandTotal)}</div>
                 <p className="text-xs text-muted-foreground">
                   Total de {format(new Date(selectedDate + "T12:00:00"), "PP", { locale: ptBR })}
                 </p>
@@ -115,7 +109,7 @@ export default function ClosingPage() {
                       {getMethodIcon(method)}
                     </CardHeader>
                     <CardContent className="p-3 md:p-6 pt-0">
-                      <div className="text-2xl font-bold">{formatCurrency(data.total)}</div>
+                      <div className="text-2xl font-bold">{formatBRL(data.total)}</div>
                       <p className="text-xs text-muted-foreground">
                         {data.count} {data.count === 1 ? "transação" : "transações"}
                       </p>
@@ -129,7 +123,7 @@ export default function ClosingPage() {
                   <TrendingUp className="h-4 w-4 text-primary" />
                 </CardHeader>
                 <CardContent className="p-3 md:p-6 pt-0">
-                  <div className="text-2xl font-bold text-primary">{formatCurrency(grandTotal)}</div>
+                  <div className="text-2xl font-bold text-primary">{formatBRL(grandTotal)}</div>
                   <p className="text-xs text-muted-foreground">
                     Total de {format(new Date(selectedDate + "T12:00:00"), "PP", { locale: ptBR })}
                   </p>
@@ -151,7 +145,7 @@ export default function ClosingPage() {
                     <div key={s.method} className="space-y-2">
                       <div className="flex items-center justify-between text-xs sm:text-sm">
                         <span className="font-medium">{methodLabels[s.method] || s.method}</span>
-                        <span className="text-muted-foreground">{formatCurrency(s.total)}</span>
+                        <span className="text-muted-foreground">{formatBRL(s.total)}</span>
                       </div>
                       <div className="h-4 w-full rounded-full bg-secondary overflow-hidden" data-testid={`progress-${s.method.toLowerCase()}`}>
                         <div
@@ -202,7 +196,7 @@ export default function ClosingPage() {
                                 {order.customerName || "Cliente Avulso"}
                               </TableCell>
                               <TableCell className="text-right font-mono text-xs sm:text-sm">
-                                {formatCurrency(order.total)}
+                                {formatBRL(order.total)}
                               </TableCell>
                             </TableRow>
                           ))}
