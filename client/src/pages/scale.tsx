@@ -10,7 +10,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { UserPlus, Weight, ChefHat, GlassWater, IceCream, History, Camera, XCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
-import Html5Qrcode from "html5-qrcode";
+import { Html5Qrcode } from "html5-qrcode";
 
 function BarcodeScanner({ onDetected, onClose }: { onDetected: (code: string) => void; onClose: () => void }) {
   const scannerRef = useRef<Html5Qrcode | null>(null);
