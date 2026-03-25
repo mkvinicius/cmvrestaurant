@@ -8,8 +8,80 @@ import { Card, CardContent } from "@/components/ui/card";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { useToast } from "@/hooks/use-toast";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { UserPlus, Weight, ChefHat, GlassWater, IceCream, History } from "lucide-react";
+import { UserPlus, Weight, ChefHat, GlassWater, IceCream, History, Camera, XCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
+import Html5Qrcode from "html5-qrcode";
+
+function BarcodeScanner({ onDetected, onClose }: { onDetected: (code: string) => void; onClose: () => void }) {
+  const scannerRef = useRef<Html5Qrcode | null>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [starting, setStarting] = useState(true);
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    const readerId = "barcode-reader-scale-" + Date.now();
+    if (containerRef.current) {
+      containerRef.current.id = readerId;
+    }
+
+    const scanner = new Html5Qrcode(readerId);
+    scannerRef.current = scanner;
+
+    scanner.start(
+      { facingMode: "environment" },
+      { fps: 10, qrbox: { width: 250, height: 150 } },
+      (decodedText) => {
+        onDetected(decodedText);
+        scanner.stop().catch(() => {});
+        onClose();
+      },
+      () => {}
+    ).then(() => {
+      if (mountedRef.current) setStarting(false);
+    }).catch((err: any) => {
+      if (mountedRef.current) {
+        setStarting(false);
+        const msg = String(err);
+        if (msg.includes("NotAllowedError") || msg.includes("Permission")) {
+          setError("Permissão da câmera negada");
+        } else if (msg.includes("NotFoundError") || msg.includes("no camera")) {
+          setError("Nenhuma câmera encontrada");
+        } else {
+          setError("Erro ao acessar câmera");
+        }
+      }
+    });
+
+    return () => {
+      mountedRef.current = false;
+      scanner.stop().catch(() => {});
+    };
+  }, []);
+
+  return (
+    <div className="space-y-3">
+      <div className="flex justify-between items-center">
+        <p className="text-sm font-medium">Lendo código de barras...</p>
+        <Button variant="ghost" size="sm" onClick={onClose} data-testid="button-close-scanner">
+          <XCircle className="w-4 h-4 mr-1" /> Fechar
+        </Button>
+      </div>
+      {error ? (
+        <div className="bg-red-50 border border-red-200 rounded-lg p-4 text-sm text-red-700" data-testid="text-scanner-error">
+          {error}
+        </div>
+      ) : (
+        <>
+          {starting && <p className="text-xs text-muted-foreground text-center">Iniciando câmera...</p>}
+          <div ref={containerRef} className="w-full rounded-lg overflow-hidden" data-testid="barcode-scanner-view" />
+          <p className="text-xs text-muted-foreground text-center">Aponte a câmera para o código de barras da bebida</p>
+        </>
+      )}
+    </div>
+  );
+}
 
 export default function ScaleTerminal() {
   const { stationId } = useAppStore();
@@ -20,6 +92,7 @@ export default function ScaleTerminal() {
   const [selectedProductId, setSelectedProductId] = useState<string | null>(null);
   const [shortcutBuffer, setShortcutBuffer] = useState("");
   const [showHistory, setShowHistory] = useState(false);
+  const [showScanner, setShowScanner] = useState(false);
   const weightInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
 
@@ -106,6 +179,16 @@ export default function ScaleTerminal() {
         weightInputRef.current.focus();
         setTimeout(() => weightInputRef.current?.select(), 10);
       }
+    }
+  };
+
+  const handleBarcodeDetected = (code: string) => {
+    const product = products.find((p: Product) => p.code === code);
+    if (product) {
+      handleAddItem(product);
+      toast({ title: `Detectado: ${product.name}`, description: "Adicionado ao pedido" });
+    } else {
+      toast({ variant: "destructive", title: "Código não encontrado", description: `Código ${code} não registrado no sistema` });
     }
   };
 
@@ -310,6 +393,27 @@ export default function ScaleTerminal() {
                       ))}
                     </div>
                   </div>
+
+                  {showScanner && (
+                    <div className="space-y-2 border-t pt-2">
+                      <BarcodeScanner
+                        onDetected={handleBarcodeDetected}
+                        onClose={() => setShowScanner(false)}
+                      />
+                    </div>
+                  )}
+
+                  {!showScanner && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="w-full"
+                      onClick={() => setShowScanner(true)}
+                      data-testid="button-scan-barcode"
+                    >
+                      <Camera className="w-4 h-4 mr-2" /> Ler Código de Barras
+                    </Button>
+                  )}
 
                   <div className="space-y-2">
                     <div className="text-xs font-bold text-primary uppercase tracking-wider">
